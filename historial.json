@@ -1,0 +1,44 @@
+{
+  "productos": {
+    "sony-wh1000xm5": {
+      "registros": [
+        {
+          "t": "2026-12-23T21:29:16Z",
+          "precio": null,
+          "tienda": null,
+          "url": null
+        }
+      ],
+      "ultimo_aviso_precio": null,
+      "nombre": "Audífonos Sony WH-1000XM5",
+      "objetivo": 5500
+    },
+    "nintendo-switch-2": {
+      "registros": [
+        {
+          "t": "2026-12-23T21:29:16Z",
+          "precio": null,
+          "tienda": null,
+          "url": null
+        }
+      ],
+      "ultimo_aviso_precio": null,
+      "nombre": "Consola Nintendo Switch 2",
+      "objetivo": 8500
+    },
+    "kindle-paperwhite": {
+      "registros": [
+        {
+          "t": "2026-12-23T21:29:16Z",
+          "precio": null,
+          "tienda": null,
+          "url": null
+        }
+      ],
+      "ultimo_aviso_precio": null,
+      "nombre": "Kindle Paperwhite 16 GB",
+      "objetivo": 2800
+    }
+  },
+  "actualizado_utc": "2026-12-23T21:29:16Z"
+}
