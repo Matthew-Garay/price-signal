@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Monitor de precios</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="encabezado">
+    <div>
+      <h1>Monitor de precios</h1>
+      <p id="actualizado" class="sutil">Sin datos todavía</p>
+    </div>
+    <button id="actualizar" type="button" class="boton boton-secundario">Actualizar ahora</button>
+  </header>
+
+  <p id="mensaje" class="mensaje" role="status" hidden></p>
+
+  <ul id="lista" class="lista"></ul>
+  <p id="vacio" class="vacio sutil" hidden>Aún no hay productos. Configura la URL de tu precios.json abajo.</p>
+
+  <details id="config" class="config">
+    <summary>Configuración</summary>
+    <form id="form-config">
+      <label for="url">URL raw de precios.json</label>
+      <input id="url" type="url" required spellcheck="false" autocomplete="off"
+             placeholder="https://raw.githubusercontent.com/USUARIO/REPO/main/precios.json">
+      <p class="sutil">También puedes pegar el enlace normal del archivo en github.com; se convierte solo.</p>
+      <button type="submit" class="boton">Guardar</button>
+      <p id="msg-config" class="sutil" role="status"></p>
+    </form>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>

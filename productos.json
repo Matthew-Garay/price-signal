@@ -1,0 +1,23 @@
+[
+  {
+    "id": "sony-wh1000xm5",
+    "nombre": "Audífonos Sony WH-1000XM5",
+    "keywords_obligatorias": ["sony", "wh-1000xm5"],
+    "precio_minimo_filtro": 3000,
+    "precio_objetivo": 5500
+  },
+  {
+    "id": "nintendo-switch-2",
+    "nombre": "Consola Nintendo Switch 2",
+    "keywords_obligatorias": ["nintendo", "switch 2", "consola"],
+    "precio_minimo_filtro": 6000,
+    "precio_objetivo": 8500
+  },
+  {
+    "id": "kindle-paperwhite",
+    "nombre": "Kindle Paperwhite 16 GB",
+    "keywords_obligatorias": ["kindle", "paperwhite", "16"],
+    "precio_minimo_filtro": 1800,
+    "precio_objetivo": 2800
+  }
+]

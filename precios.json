@@ -1,0 +1,52 @@
+{
+  "actualizado_utc": "2026-12-23T16:41:18Z",
+  "actualizado_mexico": "2026-12-23 10:41:18 CST",
+  "moneda": "MXN",
+  "productos": [
+    {
+      "id": "sony-wh1000xm5",
+      "nombre": "Audífonos Sony WH-1000XM5",
+      "precio_objetivo": 5500,
+      "fuentes": {
+        "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)",
+        "Amazon": "ok: 3 coincidencias"
+      },
+      "mejor_precio": 4699.0,
+      "tienda": "Amazon",
+      "titulo": "Sony WH-1000XM5 Audífonos inalámbricos con Cancelación de Ruido, Negro (Versión Nacional)",
+      "url": "https://www.amazon.com.mx/dp/B0CFSD4TSQ",
+      "en_oferta": true,
+      "vigente": true
+    },
+    {
+      "id": "nintendo-switch-2",
+      "nombre": "Consola Nintendo Switch 2",
+      "precio_objetivo": 8500,
+      "fuentes": {
+        "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)",
+        "Amazon": "ok: 3 coincidencias"
+      },
+      "mejor_precio": 11544.0,
+      "tienda": "Amazon",
+      "titulo": "Nintendo Switch 2 Consola Nacional + Amiibo Mario and Luma Super Mario Galaxy",
+      "url": "https://www.amazon.com.mx/dp/B0HRDR6TLG",
+      "en_oferta": false,
+      "vigente": true
+    },
+    {
+      "id": "kindle-paperwhite",
+      "nombre": "Kindle Paperwhite 16 GB",
+      "precio_objetivo": 2800,
+      "fuentes": {
+        "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)",
+        "Amazon": "ok: 1 coincidencias"
+      },
+      "mejor_precio": 3599.0,
+      "tienda": "Amazon",
+      "titulo": "Amazon Kindle Paperwhite 16GB (modelo 2024): Pantalla de 7″ sin reflejos y una batería de semanas de duración. Color Negro",
+      "url": "https://www.amazon.com.mx/dp/B0CFPL6CFY",
+      "en_oferta": false,
+      "vigente": true
+    }
+  ]
+}

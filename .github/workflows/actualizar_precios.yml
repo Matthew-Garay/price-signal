@@ -1,0 +1,70 @@
+name: Actualizar precios
+
+on:
+  schedule:
+    - cron: '0 */3 * * *'   # cada 3 horas (UTC). GitHub puede retrasarlo en horas de mucha carga.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Evita que dos ejecuciones escriban precios.json al mismo tiempo.
+concurrency:
+  group: actualizar-precios
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v5
+
+      - name: Instalar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Versión de Playwright
+        id: playwright
+        run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+
+      - name: Caché de Chromium
+        id: cache-chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Instalar Chromium y sus dependencias del sistema
+        if: steps.cache-chromium.outputs.cache-hit != 'true'
+        run: python -m playwright install --with-deps chromium
+
+      - name: Instalar solo las dependencias del sistema (Chromium en caché)
+        if: steps.cache-chromium.outputs.cache-hit == 'true'
+        run: python -m playwright install-deps chromium
+
+      - name: Buscar precios
+        env:
+          # Opcionales: credenciales de una app de developers.mercadolibre.com.mx
+          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
+          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+        run: python scraper.py
+
+      - name: Guardar precios.json si cambió
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add precios.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios en precios.json."
+            exit 0
+          fi
+          git commit -m "Actualizar precios $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
