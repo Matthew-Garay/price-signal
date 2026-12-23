@@ -1,6 +1,6 @@
 {
-  "actualizado_utc": "2026-12-23T16:41:18Z",
-  "actualizado_mexico": "2026-12-23 10:41:18 CST",
+  "actualizado_utc": "2026-12-23T16:49:07Z",
+  "actualizado_mexico": "2026-12-23 10:49:07 CST",
   "moneda": "MXN",
   "productos": [
     {
@@ -24,7 +24,7 @@
       "precio_objetivo": 8500,
       "fuentes": {
         "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)",
-        "Amazon": "ok: 3 coincidencias"
+        "Amazon": "ok: 4 coincidencias"
       },
       "mejor_precio": 11544.0,
       "tienda": "Amazon",
