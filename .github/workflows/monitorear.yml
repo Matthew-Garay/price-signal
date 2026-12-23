@@ -53,6 +53,8 @@ jobs:
           # Opcionales: si existen, se envía un aviso a Telegram cuando algo entra en oferta
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Opcional: URL https que recibe un POST JSON cuando algo entra en oferta
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
         run: python scraper.py
 
       - name: Guardar precios e historial

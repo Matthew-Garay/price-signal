@@ -1,4 +1,4 @@
-/* PricePulse · popup 380 × 580. Oscuro por defecto (#0f1115) con tema claro. */
+/* Price Signal · popup 380 × 580. Oscuro por defecto (#0f1115) con tema claro. */
 :root {
   --bg: #0f1115;
   --surface: #161922;
@@ -254,3 +254,67 @@ html[data-tema="claro"] .ic-sol { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Búsqueda, orden y exportación */
+.barra-lista { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 10px 0 8px; }
+.barra-lista select.campo { width: auto; padding-right: 6px; }
+.pie-lista { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+/* Filtro por estado y ajustes de revisión */
+.fila-filtro { display: flex; align-items: center; gap: 8px; margin: -2px 0 8px; }
+.fila-filtro .etiqueta-campo { margin: 0; }
+.fila-filtro .campo { width: auto; flex: 1; }
+.ajuste-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; font-size: 13px; }
+.ajuste-fila .campo { width: auto; }
+
+/* Novedades: cambios desde la última vez que abriste la tarjeta */
+.tarjeta.novedad-baja { box-shadow: inset 3px 0 0 var(--ok); }
+.tarjeta.novedad-sube { box-shadow: inset 3px 0 0 var(--bad); }
+
+/* Reordenar seguidos y revisar uno */
+.agarre { flex: none; cursor: grab; color: var(--muted); font-size: 14px; line-height: 1; padding: 2px 2px 0 0; user-select: none; }
+.agarre:active { cursor: grabbing; }
+.tarjeta.arrastrando { opacity: .45; }
+.tarjeta.soltar-antes { margin-top: 10px; }
+.tarjeta.soltar-despues { margin-bottom: 10px; }
+.acciones-tarjeta .btn-pequeno { white-space: nowrap; }
+.acciones-derecha { display: flex; gap: 6px; align-items: center; }
+
+/* Gráfica detallada con rangos */
+.grafica-btn { all: unset; cursor: pointer; border-radius: 8px; display: block; }
+.grafica-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.detalle { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.rangos { display: flex; gap: 6px; margin-bottom: 8px; }
+.rangos .chip { padding: 3px 9px; font-size: 11px; }
+.grafica { width: 100%; height: 96px; display: block; }
+.grafica .eje { stroke: var(--border); stroke-width: 1; }
+.grafica .linea { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.grafica .area { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+.grafica text { fill: var(--muted); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.detalle .vacio-texto { font-size: 11.5px; margin: 6px 0; }
+.rango { margin-top: 12px; }
+.rango-cifras { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rango-barra { position: relative; height: 6px; border-radius: 999px; margin: 12px 0 6px;
+  background: linear-gradient(90deg, var(--ok), var(--border), var(--bad)); }
+.rango-marcador { position: absolute; top: -8px; width: 0; height: 0; transform: translateX(-50%);
+  border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--text); }
+
+/* Vista previa de la tienda (recorte del precio elegido) */
+.cabecera-izquierda { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }
+.recorte {
+  flex: none; width: 46px; height: 34px; object-fit: cover; object-position: left top; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-2); transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
+  transform-origin: left top; position: relative;
+}
+.recorte:hover, .recorte:focus-visible { transform: scale(2.6); z-index: 5; box-shadow: 0 10px 30px var(--shadow); }
+
+/* Oferta sin leer */
+.punto-nuevo { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-top: 6px; }
+
+/* Estados de lectura */
+.notas { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.precio-nota.revisar { color: var(--dorado); }
+.precio-nota.agotado, .precio-nota.error { color: var(--bad); }
+.tiendas-tarjeta { margin: 6px 0 0; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) { .recorte { transition: none; } }

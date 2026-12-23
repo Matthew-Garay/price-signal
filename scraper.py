@@ -1,4 +1,4 @@
-"""PricePulse: vigila precios y guarda su historial.
+"""Price Signal: vigila precios y guarda su historial.
 
 Fuentes por producto:
 - Mercado Libre México, con la API pública de búsqueda (filtrada por keywords y precio mínimo).
@@ -10,8 +10,12 @@ Amazon no se consulta: sus términos de uso no permiten el raspado automático.
 Salidas:
 - precios.json: foto actual de cada producto, con estadísticas (lo que muestra la extensión).
 - historial.json: un registro por revisión y producto, con la serie completa de precios.
-- Telegram (opcional, con TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID): aviso cuando un producto entra en oferta
-  o marca un mínimo histórico. Solo avisa una vez por bajada.
+- Avisos (opcionales, solo se envían si hay secretos configurados): Telegram (TELEGRAM_BOT_TOKEN y
+  TELEGRAM_CHAT_ID) y un webhook JSON (WEBHOOK_URL, https). Avisan cuando un producto entra en oferta o
+  marca un mínimo histórico, y solo una vez por bajada.
+
+Estados: minimo_historico, en_oferta, bajo, subio, igual, sin_stock, error_lectura, revisar (caída
+sospechosa, pendiente de confirmar en la siguiente revisión) y sin_precio.
 
 Las fallas de red, bloqueos o CAPTCHA no detienen el script: se registran por fuente. Solo un
 productos.json inválido termina con error.
@@ -42,7 +46,9 @@ ARCHIVO_HISTORIAL = RAIZ / "historial.json"
 ML_BUSQUEDA = "https://api.mercadolibre.com/sites/MLM/search"
 ML_TOKEN = "https://api.mercadolibre.com/oauth/token"
 TELEGRAM = "https://api.telegram.org/bot{token}/sendMessage"
-USER_AGENT = "Mozilla/5.0 (compatible; PricePulse/2.0)"
+USER_AGENT = "Mozilla/5.0 (compatible; PriceSignal/2.5)"
+UMBRAL_CAIDA_ANOMALA = 0.5   # una lectura por debajo de la mitad de la anterior se marca para revisar
+TOLERANCIA_CONFIRMACION = 0.1  # si la siguiente lectura queda a ±10 % de la sospechosa, se confirma
 
 TIMEOUT_HTTP_S = 20
 TIMEOUT_PAGINA_MS = 30_000
@@ -51,6 +57,20 @@ MAX_RESULTADOS = 50
 MAX_REGISTROS = 400        # registros de historial por producto
 SERIE_SPARKLINE = 30       # puntos que se envían a la extensión para la mini gráfica
 ESTADOS_OFERTA = ("en_oferta", "minimo_historico")
+# Reglas de aviso. Cada producto puede definir "alertas" en productos.json; si no, se usan estas.
+#   objetivo: el precio llega al objetivo · minimo: mínimo histórico · bajada: bajó frente a la revisión anterior
+#   disponibilidad: pasa a agotado o vuelve a tener stock · imagen: cambió la imagen principal de la página
+ALERTAS_VALIDAS = ("objetivo", "minimo", "bajada", "disponibilidad", "imagen")
+ALERTAS_POR_DEFECTO = ["objetivo", "minimo"]
+EVENTOS_DE_PRECIO = ("objetivo", "minimo", "bajada")
+HISTERESIS_AVISO = 0.99  # un precio solo vuelve a avisar si baja al menos 1 % frente al último aviso
+TEXTO_EVENTO = {
+    "objetivo": "alcanzó tu precio objetivo",
+    "minimo": "llegó a su mínimo histórico",
+    "bajada": "bajó de precio",
+    "disponibilidad": "cambió su disponibilidad",
+    "imagen": "cambió la imagen del producto",
+}
 
 # Títulos que no son producto nuevo. Se descartan salvo que las keywords los pidan.
 NO_NUEVO = ("reacondicionado", "reacondicionada", "renewed", "refurbished", "usado", "usada",
@@ -199,6 +219,11 @@ def cargar_productos() -> list[dict]:
             if not u["url"].startswith(("https://", "http://")):
                 sys.exit(f"Producto {p['id']}: la URL '{u['url']}' debe empezar con https://.")
         p["urls_personalizadas"] = urls
+
+        alertas = p.get("alertas", ALERTAS_POR_DEFECTO)
+        if not isinstance(alertas, list) or not all(a in ALERTAS_VALIDAS for a in alertas):
+            sys.exit(f"Producto {p['id']}: 'alertas' debe ser una lista de: {', '.join(ALERTAS_VALIDAS)}.")
+        p["alertas"] = list(dict.fromkeys(alertas))
     return productos
 
 
@@ -313,7 +338,9 @@ def buscar_mercadolibre(producto: dict, token: str | None) -> tuple[list[dict], 
         if not isinstance(precio, (int, float)) or not enlace.startswith("https://"):
             continue
         if cumple_filtro(titulo, float(precio), producto):
-            candidatos.append({"precio": float(precio), "titulo": titulo, "url": enlace, "tienda": "Mercado Libre"})
+            cantidad = item.get("available_quantity")
+            disponible = cantidad > 0 if isinstance(cantidad, (int, float)) and not isinstance(cantidad, bool) else None
+            candidatos.append({"precio": float(precio), "titulo": titulo, "url": enlace, "tienda": "Mercado Libre", "disponible": disponible})
     return candidatos, f"ok: {len(candidatos)} coincidencias"
 
 
@@ -340,8 +367,12 @@ def _buscar_producto_ld(nodo):
     return _buscar_producto_ld(nodo.get("@graph"))
 
 
-def precio_jsonld(html: str) -> tuple[float | None, str]:
-    """Precio y nombre desde JSON-LD (Schema.org Product.offers.price)."""
+DISPONIBILIDAD_AGOTADA = ("OutOfStock", "SoldOut", "Discontinued")
+DISPONIBILIDAD_CON_STOCK = ("InStock", "LimitedAvailability", "PreOrder", "PreSale", "BackOrder", "OnlineOnly", "InStoreOnly")
+
+
+def datos_jsonld(html: str) -> dict | None:
+    """Precio, nombre, moneda y disponibilidad desde JSON-LD (Schema.org Product.offers)."""
     for bloque in re.findall(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html, re.S | re.I):
         try:
             datos = json.loads(bloque)
@@ -352,11 +383,35 @@ def precio_jsonld(html: str) -> tuple[float | None, str]:
             continue
         ofertas = producto.get("offers")
         for oferta in (ofertas if isinstance(ofertas, list) else [ofertas]):
-            if isinstance(oferta, dict):
-                precio = parse_precio(oferta.get("price") or oferta.get("lowPrice"))
-                if precio:
-                    return precio, str(producto.get("name") or "")
-    return None, ""
+            if not isinstance(oferta, dict):
+                continue
+            precio = parse_precio(oferta.get("price") or oferta.get("lowPrice"))
+            if not precio:
+                continue
+            estado = str(oferta.get("availability") or "")
+            if any(x in estado for x in DISPONIBILIDAD_AGOTADA):
+                disponible = False
+            elif any(x in estado for x in DISPONIBILIDAD_CON_STOCK):
+                disponible = True
+            else:
+                disponible = None
+            imagenes = producto.get("image")
+            imagen = (imagenes[0] if imagenes else "") if isinstance(imagenes, list) else (imagenes or "")
+            if isinstance(imagen, dict):
+                imagen = imagen.get("url", "")
+            return {
+                "precio": precio,
+                "nombre": str(producto.get("name") or ""),
+                "moneda": str(oferta.get("priceCurrency") or "").upper(),
+                "disponible": disponible,
+                "imagen": str(imagen) if str(imagen).startswith(("https://", "http://")) else "",
+            }
+    return None
+
+
+def precio_jsonld(html: str) -> tuple[float | None, str]:
+    datos = datos_jsonld(html)
+    return (datos["precio"], datos["nombre"]) if datos else (None, "")
 
 
 async def leer_con_navegador(pagina, url: str, selector: str) -> float | None:
@@ -380,9 +435,13 @@ async def leer_url(fuente: dict, pagina) -> tuple[list[dict], str]:
     url, tienda = fuente["url"], fuente["tienda"]
     try:
         html = await asyncio.to_thread(leer_html, url)
-        precio, nombre = precio_jsonld(html)
-        if precio:
-            return [{"precio": precio, "titulo": nombre, "url": url, "tienda": tienda}], "ok: JSON-LD"
+        datos = datos_jsonld(html)
+        if datos:
+            if datos["moneda"] and datos["moneda"] != "MXN":
+                return [], f"moneda no soportada: {datos['moneda']} (solo MXN)"
+            candidato = {"precio": datos["precio"], "titulo": datos["nombre"], "url": url, "tienda": tienda,
+                         "disponible": datos["disponible"], "imagen": datos["imagen"]}
+            return [candidato], "ok: JSON-LD" + (" (agotado)" if datos["disponible"] is False else "")
     except (OSError, ValueError) as error:
         print(f"    [{tienda}] lectura directa falló: {primera_linea(error)}")
 
@@ -405,64 +464,153 @@ async def leer_url(fuente: dict, pagina) -> tuple[list[dict], str]:
 
 # ---------- Resultado por producto ----------
 
+def top_tiendas(candidatos: list[dict]) -> list[dict]:
+    """Mejor precio de cada tienda, del más barato al más caro (máximo 3)."""
+    mejores: dict[str, dict] = {}
+    for c in candidatos:
+        actual = mejores.get(c["tienda"])
+        if actual is None or c["precio"] < actual["precio"]:
+            mejores[c["tienda"]] = c
+    ordenados = sorted(mejores.values(), key=lambda c: c["precio"])[:3]
+    return [{"tienda": c["tienda"], "precio": round(c["precio"], 2), "url": c["url"]} for c in ordenados]
+
+
 def armar_resultado(producto: dict, fuentes: dict[str, tuple[list[dict], str]], previo: dict | None) -> dict:
     objetivo = producto["precio_objetivo"]
     candidatos = [c for lista, _ in fuentes.values() for c in lista]
+    disponibles = [c for c in candidatos if c.get("disponible") is not False]
+    # Un estado que no empieza con "ok" es un fallo de lectura. "ok: 0 coincidencias" no lo es.
+    # Un bloqueo de Mercado Libre (sin credenciales) no cuenta: es una búsqueda, no una página fija,
+    # y si no contara ningún producto agotado podría mostrarse nunca.
+    fallo = any(not estado.startswith("ok") and not (tienda == "Mercado Libre" and estado.startswith("bloqueado"))
+                for tienda, (_, estado) in fuentes.items())
     base = {
         "id": producto["id"],
         "nombre": producto["nombre"],
         "precio_objetivo": objetivo,
         "tags": producto["tags"],
+        "alertas": producto.get("alertas", ALERTAS_POR_DEFECTO),
         "fuentes": {tienda: estado for tienda, (_, estado) in fuentes.items()},
     }
-    if candidatos:
-        mejor = min(candidatos, key=lambda c: c["precio"])
+    if disponibles:
+        mejor = min(disponibles, key=lambda c: c["precio"])
         precio = round(mejor["precio"], 2)
-        return {**base, "mejor_precio": precio, "tienda": mejor["tienda"], "titulo": mejor["titulo"] or producto["nombre"],
-                "url": mejor["url"], "en_oferta": precio <= objetivo, "vigente": True}
+        return {**base, "mejor_precio": precio, "tienda": mejor["tienda"], "mejor_tienda": mejor["tienda"],
+                "top_3_tiendas": top_tiendas(disponibles), "titulo": mejor["titulo"] or producto["nombre"],
+                "url": mejor["url"], "en_oferta": precio <= objetivo, "vigente": True, "sin_stock": False, "error": False,
+                "imagen": next((c.get("imagen") for c in disponibles if c.get("imagen")), None), "imagen_cambio": False}
 
-    # Ninguna fuente respondió: se conserva el último precio conocido, marcado como no vigente.
-    if previo and isinstance(previo.get("mejor_precio"), (int, float)):
+    if candidatos and not fallo:
+        # Todas las fuentes respondieron y las coincidencias están agotadas: no cuentan como oferta.
+        # Si alguna fuente falló, no sabemos si hay stock, así que se usa el flujo de error de abajo.
+        mejor = min(candidatos, key=lambda c: c["precio"])
+        return {**base, "mejor_precio": None, "tienda": mejor["tienda"], "mejor_tienda": None, "top_3_tiendas": [],
+                "titulo": mejor["titulo"] or producto["nombre"], "url": mejor["url"], "en_oferta": False,
+                "vigente": True, "sin_stock": True, "error": False, "imagen": None, "imagen_cambio": False}
+
+    # Ninguna fuente dio precio. Si hubo fallo, se conserva el último precio conocido como "dato anterior",
+    # solo si su tienda sigue siendo una fuente activa (no arrastramos precios de tiendas retiradas).
+    if previo and previo.get("tienda") in fuentes and isinstance(previo.get("mejor_precio"), (int, float)):
         precio = previo["mejor_precio"]
-        return {**base, "mejor_precio": precio, "tienda": previo.get("tienda"), "titulo": previo.get("titulo"),
-                "url": previo.get("url"), "en_oferta": precio <= objetivo, "vigente": False}
+        return {**base, "mejor_precio": precio, "tienda": previo.get("tienda"), "mejor_tienda": previo.get("tienda"),
+                "top_3_tiendas": [], "titulo": previo.get("titulo"), "url": previo.get("url"),
+                "en_oferta": precio <= objetivo, "vigente": False, "sin_stock": False, "error": fallo,
+                "imagen": None, "imagen_cambio": False}
 
-    return {**base, "mejor_precio": None, "tienda": None, "titulo": None, "url": None,
-            "en_oferta": False, "vigente": False}
+    return {**base, "mejor_precio": None, "tienda": None, "mejor_tienda": None, "top_3_tiendas": [],
+            "titulo": None, "url": None, "en_oferta": False, "vigente": False, "sin_stock": False, "error": fallo,
+            "imagen": None, "imagen_cambio": False}
 
 
-# ---------- Estadísticas ----------
+# ---------- Estadísticas y anomalías ----------
 
-def estadisticas(registros: list[dict], objetivo: float) -> dict:
-    """Calcula estado y cifras a partir de la serie de precios del historial."""
-    precios = [r["precio"] for r in registros if isinstance(r.get("precio"), (int, float))]
-    if not precios:
-        return {"estado": "sin_precio", "minimo": None, "maximo": None, "promedio": None,
-                "cambio_pct": None, "ahorro_objetivo_pct": None, "revisiones": 0}
-    actual = precios[-1]
-    previo = precios[-2] if len(precios) >= 2 else None
-    minimo, maximo = min(precios), max(precios)
+def tendencia(precios: list[float]) -> str | None:
+    """Dirección de las últimas 5 lecturas válidas. Cambios menores a 1 % cuentan como estables."""
+    ventana = precios[-5:]
+    if len(ventana) < 2 or not ventana[0]:
+        return None
+    cambio = (ventana[-1] - ventana[0]) / ventana[0] * 100
+    if cambio <= -1:
+        return "bajando"
+    if cambio >= 1:
+        return "subiendo"
+    return "estable"
 
-    if len(precios) >= 2 and actual == minimo and actual < maximo:
-        estado = "minimo_historico"
-    elif objetivo and actual <= objetivo:
-        estado = "en_oferta"
-    elif previo is not None and actual < previo:
-        estado = "bajo"
-    elif previo is not None and actual > previo:
-        estado = "subio"
-    else:
-        estado = "igual"
 
-    return {
-        "estado": estado,
-        "minimo": round(minimo, 2),
-        "maximo": round(maximo, 2),
-        "promedio": round(sum(precios) / len(precios), 2),
-        "cambio_pct": round((actual - previo) / previo * 100, 1) if previo else None,
-        "ahorro_objetivo_pct": round((objetivo - actual) / objetivo * 100, 1) if objetivo else None,
-        "revisiones": len(precios),
-    }
+def rango_24h(registros: list[dict], ahora: datetime) -> dict | None:
+    """Mínimo y máximo de las lecturas válidas de las últimas 24 horas."""
+    limite = ahora - timedelta(hours=24)
+    precios = []
+    for r in registros:
+        if not isinstance(r.get("precio"), (int, float)) or r.get("anomalo"):
+            continue
+        try:
+            instante = datetime.fromisoformat(str(r.get("t", "")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if instante >= limite:
+            precios.append(float(r["precio"]))
+    return {"minimo": round(min(precios), 2), "maximo": round(max(precios), 2)} if precios else None
+
+
+def estadisticas(registros: list[dict], objetivo: float, ahora: datetime | None = None) -> dict:
+    """Estado y cifras a partir de la serie de precios. Las lecturas sospechosas no entran en las cifras."""
+    precios = [float(r["precio"]) for r in registros
+               if isinstance(r.get("precio"), (int, float)) and not isinstance(r.get("precio"), bool) and not r.get("anomalo")]
+    ultimo = registros[-1] if registros else {}
+    resumen = {"actual": None, "minimo_historico": None, "maximo_historico": None, "promedio": None,
+               "delta_anterior_pct": None, "ahorro_vs_objetivo": None, "tendencia": None, "revisiones": len(precios),
+               "rango_24h": rango_24h(registros, ahora or ahora_utc())}
+    estado = "sin_precio"
+
+    if precios:
+        actual = precios[-1]
+        previo = precios[-2] if len(precios) >= 2 else None
+        minimo, maximo = min(precios), max(precios)
+        resumen.update({
+            "actual": round(actual, 2),
+            "minimo_historico": round(minimo, 2),
+            "maximo_historico": round(maximo, 2),
+            "promedio": round(sum(precios) / len(precios), 2),
+            "delta_anterior_pct": round((actual - previo) / previo * 100, 1) if previo else None,
+            "ahorro_vs_objetivo": round((objetivo - actual) / objetivo * 100, 1) if objetivo else None,
+            "tendencia": tendencia(precios),
+        })
+        if len(precios) >= 2 and actual == minimo and actual < maximo:
+            estado = "minimo_historico"
+        elif objetivo and actual <= objetivo:
+            estado = "en_oferta"
+        elif previo is not None and actual < previo:
+            estado = "bajo"
+        elif previo is not None and actual > previo:
+            estado = "subio"
+        else:
+            estado = "igual"
+
+    # La última revisión manda sobre el estado de precio.
+    if ultimo.get("anomalo"):
+        estado = "revisar"
+    elif ultimo.get("sin_stock"):
+        estado = "sin_stock"
+    elif ultimo.get("error"):
+        estado = "error_lectura"
+    return {"estado": estado, **resumen}
+
+
+def clasificar_anomalia(precio: float | None, registros: list[dict]) -> bool:
+    """Caída de más de la mitad frente a la última lectura válida (posible error de lectura).
+    Si la revisión siguiente confirma el mismo precio (±10 %), deja de ser sospechosa."""
+    if precio is None:
+        return False
+    validos = [float(r["precio"]) for r in registros
+               if isinstance(r.get("precio"), (int, float)) and not r.get("anomalo")]
+    if not validos:
+        return False
+    ultimo = registros[-1] if registros else {}
+    if ultimo.get("anomalo") and isinstance(ultimo.get("precio"), (int, float)):
+        if abs(precio - ultimo["precio"]) <= TOLERANCIA_CONFIRMACION * ultimo["precio"]:
+            return False
+    return precio < validos[-1] * UMBRAL_CAIDA_ANOMALA
 
 
 # ---------- Telegram (opcional) ----------
@@ -481,16 +629,74 @@ def enviar_telegram(texto: str) -> bool:
         return False
 
 
-def aviso_telegram(resultado: dict, stats: dict) -> str:
-    etiqueta = "mínimo histórico" if stats["estado"] == "minimo_historico" else "en oferta"
-    lineas = [
-        f"¡{resultado['nombre']} {etiqueta}!",
-        f"${resultado['mejor_precio']:,.2f} MXN en {resultado['tienda']}",
-        f"Objetivo: ${resultado['precio_objetivo']:,.2f} MXN",
-    ]
+def detectar_eventos(resultado: dict, registros: list[dict], stats: dict) -> list[str]:
+    """Eventos de alerta de esta revisión, según las reglas del producto.
+    Una lectura sospechosa no dispara avisos de precio hasta que la siguiente la confirme."""
+    alertas = resultado.get("alertas", ALERTAS_POR_DEFECTO)
+    eventos = []
+    precio = resultado["mejor_precio"]
+    objetivo = resultado["precio_objetivo"]
+    ultimo_anomalo = bool(registros and registros[-1].get("anomalo"))
+    if resultado["vigente"] and precio is not None and not ultimo_anomalo:
+        if "objetivo" in alertas and objetivo and precio <= objetivo:
+            eventos.append("objetivo")
+        if "minimo" in alertas and stats["estado"] == "minimo_historico":
+            eventos.append("minimo")
+        if "bajada" in alertas and (stats.get("delta_anterior_pct") or 0) < 0:
+            eventos.append("bajada")
+    if "disponibilidad" in alertas and len(registros) >= 2 and not resultado["error"]:
+        if bool(registros[-2].get("sin_stock")) != bool(resultado["sin_stock"]):
+            eventos.append("disponibilidad")
+    if "imagen" in alertas and resultado.get("imagen_cambio"):
+        eventos.append("imagen")
+    return eventos
+
+
+def aviso_telegram(resultado: dict, stats: dict, eventos: list[str] | None = None) -> str:
+    if eventos is None:
+        eventos = ["minimo" if stats["estado"] == "minimo_historico" else "objetivo"]
+    lineas = [f"{resultado['nombre']}: {'; '.join(TEXTO_EVENTO[e] for e in eventos)}."]
+    if resultado["mejor_precio"] is not None:
+        lineas.append(f"${resultado['mejor_precio']:,.2f} MXN en {resultado['tienda']}")
+        lineas.append(f"Objetivo: ${resultado['precio_objetivo']:,.2f} MXN")
+    elif resultado["sin_stock"]:
+        lineas.append("Sin stock por ahora.")
     if resultado.get("url"):
         lineas.append(resultado["url"])
     return "\n".join(lineas)
+
+
+def carga_aviso(resultado: dict, stats: dict, eventos: list[str] | None = None) -> dict:
+    """Cuerpo JSON del webhook: los mismos datos que el aviso de Telegram, para integrarlo donde quieras."""
+    return {
+        "producto": resultado["nombre"],
+        "precio": resultado["mejor_precio"],
+        "moneda": "MXN",
+        "tienda": resultado["tienda"],
+        "url": resultado["url"],
+        "objetivo": resultado["precio_objetivo"],
+        "estado": stats["estado"],
+        "eventos": eventos or [],
+    }
+
+
+def enviar_webhook(carga: dict) -> bool:
+    """POST JSON a WEBHOOK_URL (secreto opcional, debe ser https). True solo si responde 2xx."""
+    destino = os.environ.get("WEBHOOK_URL", "")
+    if not destino.startswith("https://"):
+        return False
+    peticion = urllib.request.Request(
+        destino,
+        data=json.dumps(carga, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(peticion, timeout=TIMEOUT_HTTP_S) as respuesta:
+            return 200 <= respuesta.status < 300
+    except (OSError, ValueError) as error:
+        print(f"[Webhook] no se envió el aviso: {primera_linea(error)}")
+        return False
 
 
 # ---------- Ejecución ----------
@@ -538,34 +744,63 @@ async def main() -> None:
         entrada = historial["productos"].setdefault(resultado["id"], {"registros": [], "ultimo_aviso_precio": None})
         entrada["nombre"] = resultado["nombre"]
         entrada["objetivo"] = resultado["precio_objetivo"]
+        precio = resultado["mejor_precio"] if resultado["vigente"] and not resultado["sin_stock"] else None
+        imagen_previa, imagen_nueva = entrada.get("imagen"), resultado.get("imagen")
+        resultado["imagen_cambio"] = bool(imagen_previa and imagen_nueva and imagen_previa != imagen_nueva)
+        if imagen_nueva:
+            entrada["imagen"] = imagen_nueva
+        anomalo = clasificar_anomalia(precio, entrada["registros"])
+        if anomalo:
+            resultado["en_oferta"] = False  # no se avisa hasta que la siguiente revisión lo confirme
         entrada["registros"].append({
             "t": iso(momento),
-            "precio": resultado["mejor_precio"] if resultado["vigente"] else None,
-            "tienda": resultado["tienda"] if resultado["vigente"] else None,
-            "url": resultado["url"] if resultado["vigente"] else None,
+            "precio": precio,
+            "tienda": resultado["tienda"] if precio is not None else None,
+            "url": resultado["url"] if precio is not None else None,
+            "sin_stock": resultado["sin_stock"],
+            "error": resultado["error"],
+            "anomalo": anomalo,
         })
         entrada["registros"] = entrada["registros"][-MAX_REGISTROS:]
 
     # Estadísticas, serie para la gráfica y avisos (una sola vez por bajada).
     for resultado in resultados:
         entrada = historial["productos"][resultado["id"]]
-        stats = estadisticas(entrada["registros"], resultado["precio_objetivo"])
+        stats = estadisticas(entrada["registros"], resultado["precio_objetivo"], momento)
         resultado["estadisticas"] = stats
-        resultado["serie"] = [r["precio"] for r in entrada["registros"] if r["precio"] is not None][-SERIE_SPARKLINE:]
+        resultado["serie"] = [r["precio"] for r in entrada["registros"]
+                              if r["precio"] is not None and not r.get("anomalo")][-SERIE_SPARKLINE:]
 
-        if stats["estado"] in ESTADOS_OFERTA and resultado["vigente"]:
+        eventos = detectar_eventos(resultado, entrada["registros"], stats)
+        de_precio = [e for e in eventos if e in EVENTOS_DE_PRECIO]
+        de_estado = [e for e in eventos if e not in EVENTOS_DE_PRECIO]
+
+        def avisar(lista: list[str]) -> bool:
+            enviado_telegram = enviar_telegram(aviso_telegram(resultado, stats, lista))
+            enviado_webhook = enviar_webhook(carga_aviso(resultado, stats, lista))
+            return enviado_telegram or enviado_webhook
+
+        if de_precio:
             precio = resultado["mejor_precio"]
             previo_aviso = entrada.get("ultimo_aviso_precio")
-            if (previo_aviso is None or precio < previo_aviso) and enviar_telegram(aviso_telegram(resultado, stats)):
-                entrada["ultimo_aviso_precio"] = precio
+            if previo_aviso is None or precio < previo_aviso * HISTERESIS_AVISO:
+                if avisar(de_precio + de_estado):
+                    entrada["ultimo_aviso_precio"] = precio
+                    de_estado = []
         else:
             entrada["ultimo_aviso_precio"] = None  # al volver a subir, el siguiente bajón vuelve a avisar
+        if de_estado:
+            avisar(de_estado)  # cambios de disponibilidad o imagen: un aviso por cambio
 
         precio = resultado["mejor_precio"]
-        resumen = f"${precio:,.2f} en {resultado['tienda']}" if precio is not None else "sin precio"
+        if precio is not None:
+            resumen = f"${precio:,.2f} en {resultado['tienda']}"
+        else:
+            resumen = "agotado" if resultado["sin_stock"] else "sin precio"
         marca = f" [{stats['estado']}]"
         vigencia = "" if resultado["vigente"] else " (dato anterior)"
-        print(f"- {resultado['nombre']}: {resumen}{vigencia}{marca}")
+        alerta = f" · avisos: {', '.join(eventos)}" if eventos else ""
+        print(f"- {resultado['nombre']}: {resumen}{vigencia}{marca}{alerta}")
         for tienda, estado in resultado["fuentes"].items():
             print(f"    {tienda}: {estado}")
 
