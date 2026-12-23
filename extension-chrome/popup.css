@@ -100,7 +100,7 @@ html[data-tema="claro"] .ic-sol { display: block; }
 .panel { animation: entrar .2s var(--ease); }
 @keyframes entrar { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
-.seccion { margin: 16px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.seccion { margin: 18px 0 8px; font-size: 12.5px; font-weight: 600; color: var(--text); }
 .seccion:first-child { margin-top: 0; }
 
 .banner { margin-bottom: 10px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 12px; font-weight: 500; }
