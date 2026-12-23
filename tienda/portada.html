@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:440px;height:280px;overflow:hidden;background:#0f1115;color:#e7e9ee;font-family:system-ui,"Segoe UI",sans-serif;position:relative}
+.halo{position:absolute;right:-60px;top:-60px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(34,197,94,.35),transparent 70%)}
+.izq{position:absolute;left:34px;top:34px;width:230px}
+.marca{display:flex;align-items:center;gap:10px}
+.marca img{width:40px;height:40px;border-radius:10px}
+.marca span{font-size:15px;font-weight:650;letter-spacing:-.01em}
+h1{margin-top:22px;font-size:30px;line-height:1.1;font-weight:750;letter-spacing:-.02em}
+h1 em{font-style:normal;color:#22c55e}
+p{margin-top:12px;font-size:14px;color:#98a0ad;line-height:1.4}
+.chips{margin-top:16px;display:flex;gap:6px}
+.chip{font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(34,197,94,.14);color:#22c55e}
+.chip.g{background:#171a21;color:#98a0ad;border:1px solid #262b35}
+.tarjeta{position:absolute;right:30px;top:70px;width:160px;padding:14px;border-radius:14px;background:#171a21;border:1px solid rgba(34,197,94,.55);box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.tarjeta .b{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,.14);color:#22c55e}
+.tarjeta .n{margin-top:8px;font-size:12px;font-weight:600;line-height:1.3}
+.tarjeta .pr{margin-top:6px;font-size:22px;font-weight:750;color:#22c55e;letter-spacing:-.01em}
+.tarjeta .t{margin-top:2px;font-size:11px;color:#98a0ad}
+.tarjeta .o{margin-top:10px;height:1px;background:#262b35}
+.tarjeta .m{margin-top:8px;font-size:10px;color:#98a0ad}
+.pie{position:absolute;left:34px;right:34px;bottom:22px;display:flex;justify-content:space-between;font-size:11px;color:#98a0ad}
+</style></head><body>
+<div class="halo"></div>
+<div class="izq">
+  <div class="marca"><img src="icon.png" alt=""><span>Monitor de precios</span></div>
+  <h1>Sabe cuándo<br>baja tu <em>precio</em></h1>
+  <p>Vigila productos y te avisa cuando entran en oferta.</p>
+  <div class="chips"><span class="chip">Gratis</span><span class="chip g">Sin cuenta</span></div>
+</div>
+<div class="tarjeta">
+  <span class="b">En oferta</span>
+  <div class="n">Audífonos Sony WH-1000XM5</div>
+  <div class="pr">$4,699</div>
+  <div class="t">Tu objetivo: $5,500</div>
+  <div class="o"></div>
+  <div class="m">Mejor precio hoy · Amazon</div>
+</div>
+</body></html>
