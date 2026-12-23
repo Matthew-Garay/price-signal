@@ -4,7 +4,7 @@
 # Si no hay cambios, no hace nada.
 
 param(
-    [string]$Mensaje = "Actualizar Monitor de precios"
+    [string]$Mensaje = "Actualizar Price Signal"
 )
 
 Set-Location $PSScriptRoot

@@ -1,22 +1,26 @@
-// Service worker de PricePulse (v2.1).
+// Service worker de Price Signal (v2.5).
 // 1) Lista publicada en GitHub (precios.json), revisada cada hora.
 // 2) Productos seguidos por enlace: se abre su página en una pestaña en segundo plano y se lee el precio
 //    (JSON-LD, meta o selector elegido).
 // 3) Búsqueda por nombre en Mercado Libre (API pública; a veces la bloquea). Las tiendas sin búsqueda
 //    permitida se marcan como "sin soporte automático".
 
-const URL_PRECIOS = 'https://raw.githubusercontent.com/Matthew-Garay/monitor-precios/main/precios.json';
-const URL_HISTORIAL = 'https://raw.githubusercontent.com/Matthew-Garay/monitor-precios/main/historial.json';
+const URL_PRECIOS = 'https://raw.githubusercontent.com/Matthew-Garay/price-signal/main/precios.json';
+const URL_HISTORIAL = 'https://raw.githubusercontent.com/Matthew-Garay/price-signal/main/historial.json';
 const ESTADOS_OFERTA = ['en_oferta', 'minimo_historico'];
 const PUNTOS_GRAFICA = 30;
 const URL_ML_BUSQUEDA = 'https://api.mercadolibre.com/sites/MLM/search';
 const ALARMA = 'revisar';
 const MINUTOS_ALARMA = 60;
-const HORAS_ENTRE_REVISIONES = 3;
+const HORAS_POR_DEFECTO = 3;   // frecuencia de revisión de productos seguidos; 0 = solo manual
 const MAX_SEGUIDOS = 15;
 const PREFIJO_PUBLICADO = 'oferta:';
 const PREFIJO_SEGUIDO = 'seguido:';
-const TIPOS = new Set(['actualizar', 'buscar', 'agregar-enlace', 'precio-elegido', 'fijar-objetivo', 'quitar-seguido']);
+const TIPOS = new Set(['actualizar', 'buscar', 'agregar-enlace', 'precio-elegido', 'fijar-objetivo', 'quitar-seguido', 'marcar-leido',
+  'revisar-uno', 'reordenar', 'reiniciar-historial']);
+const ANCHO_RECORTE = 240;          // px: vista previa de la tienda guardada con cada producto seguido
+const MAX_RECORTE_CARACTERES = 150000;
+const COLOR_INSIGNIA = '#34d399';
 
 const formato = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
@@ -232,13 +236,24 @@ async function descargarSeries() {
     const series = {};
     for (const [id, producto] of Object.entries(datos?.productos ?? {})) {
       series[id] = (producto?.registros ?? [])
-        .map((r) => r?.precio)
-        .filter((precio) => typeof precio === 'number' && Number.isFinite(precio))
-        .slice(-PUNTOS_GRAFICA);
+        .filter((r) => typeof r?.precio === 'number' && Number.isFinite(r.precio) && !r.anomalo)
+        .map((r) => ({ t: Date.parse(r.t), p: r.precio }))
+        .filter((r) => Number.isFinite(r.t));
     }
     return series;
   } catch {
     return {};
+  }
+}
+
+// Avisos de Chrome: se pueden apagar en Ajustes. Telegram y webhook no dependen de esto.
+async function avisarEnChrome(id, opciones) {
+  const { ajustes = {} } = await chrome.storage.local.get('ajustes');
+  if (ajustes.notificarChrome === false) return;
+  try {
+    await chrome.notifications.create(id, { type: 'basic', iconUrl: 'icon.png', priority: 2, ...opciones });
+  } catch (error) {
+    console.warn('No se pudo mostrar la notificación', error);
   }
 }
 
@@ -253,17 +268,10 @@ async function notificarPublicados(productos) {
     const previo = notificados[p.id];
     siguiente[p.id] = previo === undefined ? precio : Math.min(previo, precio);
     if (previo !== undefined && precio >= previo) continue;
-    try {
-      await chrome.notifications.create(PREFIJO_PUBLICADO + p.id, {
-        type: 'basic',
-        iconUrl: 'icon.png',
-        title: '¡Oferta encontrada!',
-        message: `${p.nombre}\n${p.estadisticas?.estado === 'minimo_historico' ? 'Mínimo histórico: ' : ''}${formato.format(precio)} en ${p.tienda || 'tienda'} · objetivo ${formato.format(Number(p.precio_objetivo) || 0)}`,
-        priority: 2,
-      });
-    } catch (error) {
-      console.warn('No se pudo mostrar la notificación', error);
-    }
+    await avisarEnChrome(PREFIJO_PUBLICADO + p.id, {
+      title: '¡Oferta encontrada!',
+      message: `${p.nombre}\n${p.estadisticas?.estado === 'minimo_historico' ? 'Mínimo histórico: ' : ''}${formato.format(precio)} en ${p.tienda || 'tienda'} · objetivo ${formato.format(Number(p.precio_objetivo) || 0)}`,
+    });
   }
   await chrome.storage.local.set({ notificados: siguiente });
 }
@@ -304,6 +312,7 @@ function nuevoSeguido({ url, selector = '', objetivo = null, tags = [], lectura,
     selector,
     nombre: limpiar(lectura.nombre, 160) || tienda,
     imagen: urlSegura(lectura.imagen ?? '') ?? '',
+    recorte: typeof lectura.recorte === 'string' && lectura.recorte.startsWith('data:image/jpeg;base64,') ? lectura.recorte : '',
     moneda: lectura.moneda || '',
     objetivo: Number.isFinite(objetivo) && objetivo > 0 ? objetivo : null,
     tags,
@@ -328,7 +337,39 @@ async function agregarPorEnlace({ url, objetivo, tags }) {
   return { ok: true };
 }
 
-async function guardarElegido({ url, selector, texto, nombre }, remitente) {
+async function blobADataUrl(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binario = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return 'data:image/jpeg;base64,' + btoa(binario);
+}
+
+// Vista previa del precio elegido. Usa la captura de la pestaña visible (activeTab, concedido al
+// pulsar "Capturar" en la extensión). Si algo falla, el producto se guarda igual, sin vista previa.
+async function capturarRecorte(windowId, rect) {
+  try {
+    const captura = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
+    const imagen = await createImageBitmap(await (await fetch(captura)).blob());
+    const escala = imagen.width / Math.max(rect.vw, 1); // la captura viene en píxeles del dispositivo
+    const margen = 10;
+    const sx = Math.max(0, Math.round((rect.x - margen) * escala));
+    const sy = Math.max(0, Math.round((rect.y - margen) * escala));
+    const sw = Math.min(imagen.width - sx, Math.round((rect.w + margen * 2) * escala));
+    const sh = Math.min(imagen.height - sy, Math.round((rect.h + margen * 2) * escala));
+    if (sw < 4 || sh < 4) return '';
+    const ancho = Math.min(ANCHO_RECORTE, sw);
+    const alto = Math.max(1, Math.round(sh * ancho / sw));
+    const lienzo = new OffscreenCanvas(ancho, alto);
+    lienzo.getContext('2d').drawImage(imagen, sx, sy, sw, sh, 0, 0, ancho, alto);
+    const url = await blobADataUrl(await lienzo.convertToBlob({ type: 'image/jpeg', quality: 0.8 }));
+    return url.length <= MAX_RECORTE_CARACTERES ? url : '';
+  } catch (error) {
+    console.warn('No se guardó la vista previa', error);
+    return '';
+  }
+}
+
+async function guardarElegido({ url, selector, texto, nombre, rect, vw, vh }, remitente) {
   if (!remitente?.tab) throw new Error('Solo la página puede enviar un precio elegido.');
   const destino = urlSegura(limpiar(url, 2000));
   if (!destino) throw new Error('Esta página no se puede seguir.');
@@ -337,16 +378,50 @@ async function guardarElegido({ url, selector, texto, nombre }, remitente) {
   if (!(await permisoParaUrl(destino))) throw new Error('Falta el permiso para esta tienda.');
 
   const lista = await leerSeguidos();
-  if (lista.some((p) => p.url === destino)) throw new Error('Ya sigues este producto.');
+  // Una misma página puede tener varios precios (multi-selección): el duplicado es URL + selector.
+  const selectorLimpio = limpiar(selector, 500);
+  if (lista.some((p) => p.url === destino && (p.selector ?? '') === selectorLimpio)) throw new Error('Ya sigues este precio.');
   if (lista.length >= MAX_SEGUIDOS) throw new Error(`Puedes seguir hasta ${MAX_SEGUIDOS} productos.`);
+
+  const valido = rect && [rect.x, rect.y, rect.w, rect.h, vw, vh].every((n) => Number.isFinite(n) && n >= 0);
+  const recorte = valido && remitente.tab.windowId !== undefined
+    ? await capturarRecorte(remitente.tab.windowId, { x: rect.x, y: rect.y, w: rect.w, h: rect.h, vw, vh })
+    : '';
 
   const seguido = nuevoSeguido({
     url: destino,
     selector: limpiar(selector, 500),
-    lectura: { precio, nombre: limpiar(nombre, 160) },
+    lectura: { precio, nombre: limpiar(nombre, 160), recorte },
     tienda: hostDe(destino),
   });
   await guardarSeguidos([seguido, ...lista]);
+  return { ok: true };
+}
+
+// Pone primero los productos en el orden indicado; los que no aparecen conservan su lugar relativo.
+async function reordenar({ ids }) {
+  if (!Array.isArray(ids)) throw new Error('Orden no válido.');
+  const lista = await leerSeguidos();
+  const porId = new Map(lista.map((p) => [p.id, p]));
+  const primero = ids.map((id) => porId.get(String(id))).filter(Boolean);
+  const usados = new Set(primero.map((p) => p.id));
+  await guardarSeguidos([...primero, ...lista.filter((p) => !usados.has(p.id))]);
+  return { ok: true };
+}
+
+// Deja cada historial con un solo punto: el precio actual. Los productos y sus objetivos se conservan.
+async function reiniciarHistorial() {
+  const ahora = Date.now();
+  const lista = (await leerSeguidos()).map((p) => {
+    const precio = typeof p.precio === 'number' ? p.precio : null;
+    return {
+      ...p,
+      historial: precio === null ? [] : [{ t: ahora, p: precio }],
+      precioInicial: precio,
+      precioMin: precio,
+    };
+  });
+  await guardarSeguidos(lista);
   return { ok: true };
 }
 
@@ -358,12 +433,21 @@ async function fijarObjetivo({ id, objetivo }) {
   return { ok: true };
 }
 
-async function revisarSeguidos({ forzar = false } = {}) {
+async function frecuenciaHoras() {
+  const { ajustes = {} } = await chrome.storage.local.get('ajustes');
+  const horas = Number(ajustes.frecuenciaHoras);
+  return Number.isFinite(horas) && horas >= 0 ? horas : HORAS_POR_DEFECTO;
+}
+
+async function revisarSeguidos({ forzar = false, ids = null } = {}) {
+  const horas = await frecuenciaHoras();
+  if (!forzar && horas === 0) return; // manual: solo cuando lo pidas
   const lista = await leerSeguidos();
-  const limite = Date.now() - HORAS_ENTRE_REVISIONES * 3600000;
+  const limite = Date.now() - horas * 3600000;
   const resultados = new Map();
 
   for (const p of lista) {
+    if (ids && !ids.includes(p.id)) continue;
     if (!forzar && p.revisadoEn > limite) continue;
     try {
       resultados.set(p.id, { lectura: await leerPrecio(p.url, p.selector) });
@@ -392,17 +476,10 @@ async function revisarSeguidos({ forzar = false } = {}) {
       ? nuevo <= p.objetivo && (previo === null || previo > p.objetivo)
       : previo !== null && nuevo < previo;
     if (avisar) {
-      try {
-        await chrome.notifications.create(PREFIJO_SEGUIDO + p.id, {
-          type: 'basic',
-          iconUrl: 'icon.png',
-          title: '¡Bajó de precio!',
-          message: `${p.nombre}\n${formato.format(nuevo)} en ${p.tienda}${p.objetivo ? ` · objetivo ${formato.format(p.objetivo)}` : ''}`,
-          priority: 2,
-        });
-      } catch (error) {
-        console.warn('No se pudo mostrar la notificación', error);
-      }
+      await avisarEnChrome(PREFIJO_SEGUIDO + p.id, {
+        title: '¡Bajó de precio!',
+        message: `${p.nombre}\n${formato.format(nuevo)} en ${p.tienda}${p.objetivo ? ` · objetivo ${formato.format(p.objetivo)}` : ''}`,
+      });
     }
   }
   await guardarSeguidos(actuales);
@@ -485,6 +562,41 @@ async function buscarTexto(q) {
   return { fuentes, resultados };
 }
 
+// ---------- Insignia: ofertas sin leer ----------
+// Una oferta cuenta como leída cuando abres su tarjeta; vuelve a contar si su precio cambia.
+
+async function contarSinLeer() {
+  const { estado, seguidos = [], vistos = {} } = await chrome.storage.local.get(['estado', 'seguidos', 'vistos']);
+  let total = 0;
+  for (const p of estado?.datos?.productos ?? []) {
+    if (!p || typeof p.id !== 'string' || typeof p.mejor_precio !== 'number') continue;
+    const oferta = p.en_oferta === true || ESTADOS_OFERTA.includes(p.estadisticas?.estado);
+    if (oferta && vistos[PREFIJO_PUBLICADO + p.id] !== p.mejor_precio) total++;
+  }
+  for (const p of seguidos) {
+    if (typeof p.precio === 'number' && p.objetivo && p.precio <= p.objetivo && vistos[PREFIJO_SEGUIDO + p.id] !== p.precio) total++;
+  }
+  return total;
+}
+
+async function actualizarInsignia() {
+  try {
+    const total = await contarSinLeer();
+    await chrome.action.setBadgeBackgroundColor({ color: COLOR_INSIGNIA });
+    await chrome.action.setBadgeText({ text: total ? String(total) : '' });
+  } catch (error) {
+    console.warn('No se actualizó la insignia', error);
+  }
+}
+
+async function marcarLeido({ clave, precio }) {
+  const valida = clave?.startsWith(PREFIJO_PUBLICADO) || clave?.startsWith(PREFIJO_SEGUIDO);
+  if (!valida || !Number.isFinite(precio)) throw new Error('Oferta desconocida.');
+  const { vistos = {} } = await chrome.storage.local.get('vistos');
+  await chrome.storage.local.set({ vistos: { ...vistos, [clave]: precio } });
+  return { ok: true };
+}
+
 // ---------- Mensajes ----------
 
 async function manejar(mensaje, remitente) {
@@ -503,6 +615,15 @@ async function manejar(mensaje, remitente) {
     case 'quitar-seguido':
       await guardarSeguidos((await leerSeguidos()).filter((p) => p.id !== String(mensaje.id)));
       return { ok: true };
+    case 'marcar-leido':
+      return marcarLeido(mensaje);
+    case 'revisar-uno':
+      await revisarSeguidos({ forzar: true, ids: [String(mensaje.id)] });
+      return { ok: true };
+    case 'reordenar':
+      return reordenar(mensaje);
+    case 'reiniciar-historial':
+      return reiniciarHistorial();
     default:
       throw new Error('Mensaje desconocido.');
   }
@@ -519,9 +640,18 @@ chrome.runtime.onMessage.addListener((mensaje, remitente, responder) => {
 chrome.runtime.onInstalled.addListener(() => {
   asegurarAlarma();
   revisarPublicados();
+  actualizarInsignia();
 });
-chrome.runtime.onStartup.addListener(asegurarAlarma);
+chrome.runtime.onStartup.addListener(() => {
+  asegurarAlarma();
+  actualizarInsignia();
+});
 asegurarAlarma();
+actualizarInsignia();
+
+chrome.storage.onChanged.addListener((cambios, area) => {
+  if (area === 'local' && (cambios.estado || cambios.seguidos || cambios.vistos)) actualizarInsignia();
+});
 
 chrome.alarms.onAlarm.addListener((alarma) => {
   if (alarma.name !== ALARMA) return;

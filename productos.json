@@ -7,6 +7,7 @@
     "precio_minimo_filtro": 3000,
     "precio_objetivo": 5500,
     "tags": ["audio", "sony"],
+    "alertas": ["objetivo", "minimo", "bajada"],
     "urls_personalizadas": []
   },
   {
@@ -27,6 +28,7 @@
     "precio_minimo_filtro": 1800,
     "precio_objetivo": 2800,
     "tags": ["lectura"],
+    "alertas": ["objetivo", "minimo", "disponibilidad", "imagen"],
     "urls_personalizadas": []
   }
 ]
