@@ -1,15 +1,32 @@
 {
   "manifest_version": 3,
   "name": "Monitor de precios",
-  "version": "1.0.0",
-  "description": "Muestra dónde está más barato cada producto vigilado y avisa cuando baja de tu precio objetivo.",
-  "icons": { "128": "icon.png" },
+  "version": "2.0.0",
+  "description": "Sigue el precio de productos por enlace y avisa cuando bajan de tu precio objetivo.",
+  "icons": {
+    "128": "icon.png"
+  },
   "action": {
     "default_title": "Monitor de precios",
     "default_popup": "popup.html",
     "default_icon": "icon.png"
   },
-  "background": { "service_worker": "background.js" },
-  "permissions": ["storage", "alarms", "notifications"],
-  "host_permissions": ["https://raw.githubusercontent.com/*"]
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "activeTab",
+    "scripting",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://raw.githubusercontent.com/*",
+    "https://api.mercadolibre.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ]
 }
