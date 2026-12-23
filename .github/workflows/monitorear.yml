@@ -1,4 +1,4 @@
-name: Actualizar precios
+name: Monitorear precios
 
 on:
   schedule:
@@ -8,15 +8,15 @@ on:
 permissions:
   contents: write
 
-# Evita que dos ejecuciones escriban precios.json al mismo tiempo.
+# Evita que dos ejecuciones escriban los archivos al mismo tiempo.
 concurrency:
-  group: actualizar-precios
+  group: monitorear-precios
   cancel-in-progress: false
 
 jobs:
-  actualizar:
+  monitorear:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v5
@@ -30,16 +30,12 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r requirements.txt
 
-      - name: Versión de Playwright
-        id: playwright
-        run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
-
       - name: Caché de Chromium
         id: cache-chromium
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
 
       - name: Instalar Chromium y sus dependencias del sistema
         if: steps.cache-chromium.outputs.cache-hit != 'true'
@@ -49,22 +45,25 @@ jobs:
         if: steps.cache-chromium.outputs.cache-hit == 'true'
         run: python -m playwright install-deps chromium
 
-      - name: Buscar precios
+      - name: Revisar precios
         env:
           # Opcionales: credenciales de una app de developers.mercadolibre.com.mx
           ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
           ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
+          # Opcionales: si existen, se envía un aviso a Telegram cuando algo entra en oferta
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python scraper.py
 
-      - name: Guardar precios.json si cambió
+      - name: Guardar precios e historial
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add precios.json
+          git add precios.json historial.json
           if git diff --cached --quiet; then
-            echo "Sin cambios en precios.json."
+            echo "Sin cambios en precios.json ni historial.json."
             exit 0
           fi
-          git commit -m "Actualizar precios $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git commit -m "Monitorear precios $(date -u +'%Y-%m-%d %H:%M') UTC"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"

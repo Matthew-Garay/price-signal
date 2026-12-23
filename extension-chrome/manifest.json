@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "Monitor de precios",
-  "version": "2.0.0",
-  "description": "Sigue el precio de productos por enlace y avisa cuando bajan de tu precio objetivo.",
+  "name": "PricePulse",
+  "version": "2.1.0",
+  "description": "Sigue precios de productos, mira su historial y avisa cuando bajan a tu precio objetivo.",
   "icons": {
     "128": "icon.png"
   },
   "action": {
-    "default_title": "Monitor de precios",
+    "default_title": "PricePulse",
     "default_popup": "popup.html",
     "default_icon": "icon.png"
   },
@@ -19,8 +19,7 @@
     "alarms",
     "notifications",
     "activeTab",
-    "scripting",
-    "offscreen"
+    "scripting"
   ],
   "host_permissions": [
     "https://raw.githubusercontent.com/*",

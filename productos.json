@@ -3,21 +3,30 @@
     "id": "sony-wh1000xm5",
     "nombre": "Audífonos Sony WH-1000XM5",
     "keywords_obligatorias": ["sony", "wh-1000xm5"],
+    "keywords_excluidas": ["funda", "estuche", "repuesto", "reacondicionado"],
     "precio_minimo_filtro": 3000,
-    "precio_objetivo": 5500
+    "precio_objetivo": 5500,
+    "tags": ["audio", "sony"],
+    "urls_personalizadas": []
   },
   {
     "id": "nintendo-switch-2",
     "nombre": "Consola Nintendo Switch 2",
     "keywords_obligatorias": ["nintendo", "switch 2", "consola"],
+    "keywords_excluidas": ["funda", "juego", "mica", "reacondicionado"],
     "precio_minimo_filtro": 6000,
-    "precio_objetivo": 8500
+    "precio_objetivo": 8500,
+    "tags": ["gaming", "nintendo"],
+    "urls_personalizadas": []
   },
   {
     "id": "kindle-paperwhite",
     "nombre": "Kindle Paperwhite 16 GB",
     "keywords_obligatorias": ["kindle", "paperwhite", "16"],
+    "keywords_excluidas": ["funda", "protector", "reacondicionado"],
     "precio_minimo_filtro": 1800,
-    "precio_objetivo": 2800
+    "precio_objetivo": 2800,
+    "tags": ["lectura"],
+    "urls_personalizadas": []
   }
 ]
