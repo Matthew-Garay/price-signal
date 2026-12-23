@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Monitor de precios",
+  "version": "1.0.0",
+  "description": "Muestra dónde está más barato cada producto vigilado y avisa cuando baja de tu precio objetivo.",
+  "icons": { "128": "icon.png" },
+  "action": {
+    "default_title": "Monitor de precios",
+    "default_popup": "popup.html",
+    "default_icon": "icon.png"
+  },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage", "alarms", "notifications"],
+  "host_permissions": ["https://raw.githubusercontent.com/*"]
+}
