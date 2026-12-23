@@ -1,6 +1,14 @@
 const $ = (id) => document.getElementById(id);
-const formato = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
-const numero = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const fmt = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
+
+// Datos de ejemplo: solo se muestran si el usuario lo activa y no hay productos reales.
+const EJEMPLO = [
+  { nombre: 'Audífonos de ejemplo', tienda: 'Ejemplo', mejor_precio: 4699, precio_objetivo: 5500, en_oferta: true },
+  { nombre: 'Consola de ejemplo', tienda: 'Ejemplo', mejor_precio: 11544, precio_objetivo: 8500, en_oferta: false },
+];
+
+let ajustes = { tema: 'sistema', mostrarDemo: false };
 
 function el(tag, props = {}, ...hijos) {
   const nodo = Object.assign(document.createElement(tag), props);
@@ -25,98 +33,310 @@ function hace(ms) {
   return horas < 24 ? `hace ${horas} h` : `hace ${Math.round(horas / 24)} d`;
 }
 
-function mostrarMensaje(texto, ok = false) {
-  $('mensaje').hidden = !texto;
-  $('mensaje').textContent = texto || '';
-  $('mensaje').classList.toggle('ok', ok);
+// tipo: '' | 'ok' | 'error'
+function aviso(id, texto, tipo = '') {
+  const nodo = $(id);
+  nodo.hidden = !texto;
+  nodo.textContent = texto || '';
+  nodo.classList.toggle('ok', tipo === 'ok');
+  nodo.classList.toggle('error', tipo === 'error');
+}
+
+function aplicarTema() {
+  document.documentElement.dataset.tema = ajustes.tema;
+}
+
+// ---------- Pestañas ----------
+
+function mostrarTab(nombre) {
+  for (const b of document.querySelectorAll('[data-tab]')) {
+    b.setAttribute('aria-selected', String(b.dataset.tab === nombre));
+  }
+  for (const s of ['precios', 'buscar', 'ajustes']) $('panel-' + s).hidden = s !== nombre;
+}
+for (const b of document.querySelectorAll('[data-tab]')) {
+  b.addEventListener('click', () => mostrarTab(b.dataset.tab));
+}
+
+// ---------- Componentes ----------
+
+// Medidor de 10 segmentos: cuánto del camino hacia el objetivo cubre el precio actual.
+function medidor(precio, objetivo) {
+  const enObjetivo = precio <= objetivo;
+  const llenos = enObjetivo ? 10 : Math.max(0, Math.min(10, Math.round((objetivo / precio) * 10)));
+  return el('div', { className: 'medidor' },
+    el('div', { className: 'medidor-texto' },
+      el('span', {}, `Objetivo ${fmt.format(objetivo)}`),
+      el('b', {}, enObjetivo ? `Ahorras ${fmt.format(objetivo - precio)}` : `Faltan ${fmt.format(precio - objetivo)}`)),
+    el('div', { className: 'segmentos', 'aria-hidden': 'true' },
+      ...Array.from({ length: 10 }, (_, i) => el('i', { className: i < llenos ? 'on' : '' }))));
 }
 
 const tienePrecio = (p) => typeof p.mejor_precio === 'number' && Number.isFinite(p.mejor_precio);
-const enOferta = (p) => tienePrecio(p) && p.en_oferta === true;
+const enOfertaPublicada = (p) => tienePrecio(p) && p.en_oferta === true;
 
-// Ofertas primero, después el resto en el orden del archivo.
-const ordenar = (productos) => [...productos].sort((a, b) => Number(enOferta(b)) - Number(enOferta(a)));
-
-// Medidor de 10 segmentos: cuánto del camino hacia el objetivo ya cubre el precio actual.
-function medidor(p) {
-  const objetivo = Number(p.precio_objetivo) || 0;
-  const precio = p.mejor_precio;
-  const llenos = enOferta(p) ? 10 : Math.max(0, Math.min(10, Math.round((objetivo / precio) * 10)));
-  const segmentos = el('div', { className: 'segmentos', 'aria-hidden': 'true' },
-    ...Array.from({ length: 10 }, (_, i) => el('i', { className: i < llenos ? 'on' : '' })));
-
-  const texto = enOferta(p)
-    ? el('div', { className: 'medidor-texto' },
-        el('span', {}, `Objetivo ${formato.format(objetivo)}`),
-        el('b', {}, `Ahorras ${formato.format(objetivo - precio)}`))
-    : el('div', { className: 'medidor-texto' },
-        el('span', {}, `Objetivo ${formato.format(objetivo)}`),
-        el('b', {}, `Faltan ${formato.format(Math.max(0, precio - objetivo))}`));
-
-  return el('div', { className: 'medidor' }, texto, segmentos);
-}
-
-function etiqueta(p) {
-  const enlace = urlSegura(p.url);
-  const oferta = enOferta(p);
-  const anterior = tienePrecio(p) && p.vigente === false;
-
-  const sello = oferta
-    ? el('span', { className: 'sello', textContent: '¡Oferta!' })
-    : anterior
-      ? el('span', { className: 'sello anterior', textContent: 'Dato anterior' })
-      : null;
-
-  return el('li', { className: 'etiqueta' + (oferta ? ' oferta' : '') },
-    sello,
-    el('div', { className: 'fila-superior' },
-      el('h2', { className: 'nombre', textContent: p.nombre || p.id }),
-      tienePrecio(p) && p.tienda ? el('span', { className: 'tienda', textContent: p.tienda }) : null),
-    tienePrecio(p)
-      ? el('div', { className: 'precio-linea' },
-          el('span', { className: 'moneda', textContent: '$' }),
-          el('span', { className: 'precio', textContent: numero.format(p.mejor_precio) }))
-      : el('div', { className: 'precio-linea' }, el('span', { className: 'precio', textContent: 'Sin precio' })),
-    tienePrecio(p) ? medidor(p) : null,
-    p.titulo ? el('p', { className: 'titulo', textContent: p.titulo, title: p.titulo }) : null,
-    enlace ? el('a', { className: 'ir', href: enlace, target: '_blank', rel: 'noopener noreferrer',
-      textContent: oferta ? 'Ir a la tienda · oferta' : 'Ver en la tienda' }) : null,
+function tarjetaPublicada(p) {
+  const oferta = enOfertaPublicada(p);
+  const enlace = urlSegura(p.url ?? '');
+  const precio = tienePrecio(p) ? p.mejor_precio : null;
+  return el('li', { className: 'tarjeta' + (oferta ? ' oferta' : '') + (p.demo ? ' demo' : '') },
+    oferta ? el('span', { className: 'sello', textContent: 'En oferta' }) : null,
+    el('div', { className: 'fila' },
+      el('h3', { className: 'nombre', textContent: p.nombre || p.id }),
+      p.tienda ? el('span', { className: 'tienda', textContent: p.tienda }) : null),
+    el('div', { className: 'precio-linea' },
+      el('span', { className: 'moneda', textContent: precio === null ? '' : '$' }),
+      el('span', { className: 'precio', textContent: precio === null ? 'Sin precio' : numero.format(precio) })),
+    precio !== null && p.precio_objetivo ? medidor(precio, Number(p.precio_objetivo)) : null,
+    p.titulo ? el('p', { className: 'ayuda', textContent: p.titulo, title: p.titulo }) : null,
+    enlace && !p.demo ? el('div', { className: 'acciones' },
+      el('a', { className: 'btn', href: enlace, target: '_blank', rel: 'noopener noreferrer', textContent: 'Ir a la tienda' })) : null,
   );
 }
 
-function pintar(estado) {
-  const productos = Array.isArray(estado?.datos?.productos)
+function tarjetaSeguida(p) {
+  const enObjetivo = typeof p.precio === 'number' && Boolean(p.objetivo) && p.precio <= p.objetivo;
+  const enlace = urlSegura(p.url);
+
+  const campo = el('input', {
+    className: 'objetivo-campo', type: 'number', min: '0', step: 'any',
+    placeholder: 'Sin objetivo', value: p.objetivo ?? '',
+  });
+  campo.addEventListener('change', async () => {
+    const valor = parseFloat(campo.value);
+    await chrome.runtime.sendMessage({ tipo: 'fijar-objetivo', id: p.id, objetivo: Number.isFinite(valor) && valor > 0 ? valor : null });
+    pintarTodo();
+  });
+
+  const quitar = el('button', { className: 'btn-texto', type: 'button', textContent: 'Dejar de seguir' });
+  quitar.addEventListener('click', async () => {
+    await chrome.runtime.sendMessage({ tipo: 'quitar-seguido', id: p.id });
+    pintarTodo();
+  });
+
+  return el('li', { className: 'tarjeta' + (enObjetivo ? ' oferta' : '') },
+    enObjetivo ? el('span', { className: 'sello', textContent: 'En tu objetivo' }) : null,
+    el('div', { className: 'fila' },
+      el('h3', { className: 'nombre', textContent: p.nombre }),
+      el('span', { className: 'tienda', textContent: p.tienda })),
+    el('div', { className: 'precio-linea' },
+      el('span', { className: 'moneda', textContent: typeof p.precio === 'number' ? '$' : '' }),
+      el('span', { className: 'precio', textContent: typeof p.precio === 'number' ? numero.format(p.precio) : 'Sin precio' })),
+    typeof p.precio === 'number' && p.objetivo ? medidor(p.precio, p.objetivo) : null,
+    p.error ? el('p', { className: 'aviso-tarjeta', textContent: p.error }) : null,
+    el('label', { className: 'objetivo' }, el('span', {}, 'Precio objetivo'), campo),
+    el('div', { className: 'acciones' },
+      enlace ? el('a', { className: 'btn', href: enlace, target: '_blank', rel: 'noopener noreferrer', textContent: 'Ir a la tienda' }) : null),
+    quitar,
+  );
+}
+
+function tarjetaResultado(r) {
+  const envio = r.envioConfirmado ? 'envío gratis' : 'envío por confirmar';
+  const seguir = el('button', { className: 'btn btn-secundario btn-pequeno', type: 'button', textContent: 'Seguir este producto' });
+  seguir.addEventListener('click', async () => {
+    const origen = new URL(r.url).origin + '/*';
+    // El permiso se pide dentro del clic para que Chrome lo muestre.
+    const concedido = await chrome.permissions.request({ origins: [origen] });
+    if (!concedido) return aviso('aviso-buscar', 'Necesitamos permiso para leer esa tienda.', 'error');
+    seguir.disabled = true;
+    const respuesta = await chrome.runtime.sendMessage({ tipo: 'agregar-enlace', url: r.url, objetivo: null });
+    seguir.disabled = false;
+    aviso('aviso-buscar', respuesta?.ok ? 'Producto agregado a Tus productos.' : (respuesta?.error || 'No pudimos seguirlo.'), respuesta?.ok ? 'ok' : 'error');
+    pintarTodo();
+  });
+  const enlace = urlSegura(r.url);
+  return el('li', { className: 'tarjeta' },
+    el('div', { className: 'fila' },
+      el('h3', { className: 'nombre', textContent: r.titulo || 'Producto' }),
+      el('span', { className: 'tienda', textContent: r.tienda })),
+    el('div', { className: 'precio-linea' },
+      el('span', { className: 'moneda', textContent: '$' }),
+      el('span', { className: 'precio', textContent: numero.format(r.precio) })),
+    el('p', { className: 'ayuda', textContent: envio }),
+    el('div', { className: 'acciones' },
+      enlace ? el('a', { className: 'btn btn-secundario', href: enlace, target: '_blank', rel: 'noopener noreferrer', textContent: 'Ver en la tienda' }) : null),
+    seguir,
+  );
+}
+
+// ---------- Pintar precios ----------
+
+function mostrarEsqueleto(activo) {
+  $('skeleton').hidden = !activo;
+  $('seguidos').hidden = activo;
+}
+
+async function pintarTodo() {
+  const { estado, seguidos = [] } = await chrome.storage.local.get(['estado', 'seguidos']);
+  const publicados = Array.isArray(estado?.datos?.productos)
     ? estado.datos.productos.filter((p) => p && typeof p === 'object')
     : [];
 
-  $('lista').replaceChildren(...ordenar(productos).map(etiqueta));
-  $('vacio').hidden = productos.length > 0;
-  $('resumen').hidden = productos.length === 0;
-  $('n-productos').textContent = String(productos.length);
-  $('n-ofertas').textContent = String(productos.filter(enOferta).length);
+  $('seguidos').replaceChildren(...seguidos.map(tarjetaSeguida));
+  $('seguidos-vacio').hidden = seguidos.length > 0;
 
-  $('actualizado').textContent = estado?.revisadoEn ? `Actualizado ${hace(estado.revisadoEn)}` : 'Sin datos todavía';
-  mostrarMensaje(estado?.error ? 'No pudimos actualizar. Mostramos los últimos precios disponibles.' : '');
+  $('publicados').replaceChildren(...publicados.map(tarjetaPublicada));
+  $('publicados-vacio').hidden = publicados.length > 0;
+
+  const sinDatos = seguidos.length === 0 && publicados.length === 0;
+  const usarEjemplo = ajustes.mostrarDemo && sinDatos;
+  $('demo').replaceChildren(...(usarEjemplo ? EJEMPLO.map((p) => tarjetaPublicada({ ...p, demo: true })) : []));
+  $('demo').hidden = !usarEjemplo;
+  $('banner-demo').hidden = !usarEjemplo;
+
+  const enObjetivo = seguidos.filter((p) => typeof p.precio === 'number' && p.objetivo && p.precio <= p.objetivo).length
+    + publicados.filter(enOfertaPublicada).length;
+  const total = seguidos.length + publicados.length;
+  $('resumen').hidden = total === 0;
+  $('n-total').textContent = String(total);
+  $('n-objetivo').textContent = String(enObjetivo);
+
+  $('actualizado').textContent = estado?.revisadoEn
+    ? `Lista publicada ${hace(estado.revisadoEn)}`
+    : 'Sin lista publicada todavía';
+  $('estado-publicados').hidden = !estado?.error;
+  $('estado-publicados').textContent = estado?.error ? `No pudimos actualizar la lista: ${estado.error}` : '';
 }
+
+// ---------- Actualizar ----------
 
 $('actualizar').addEventListener('click', async () => {
   const boton = $('actualizar');
   boton.disabled = true;
+  mostrarEsqueleto(true);
   try {
-    const resultado = await chrome.runtime.sendMessage({ tipo: 'actualizar' });
-    mostrarMensaje(resultado?.ok ? 'Precios actualizados.' : 'No pudimos actualizar. Intenta más tarde.', !!resultado?.ok);
+    const r = await chrome.runtime.sendMessage({ tipo: 'actualizar' });
+    aviso('aviso-precios', r?.ok === false ? 'Algunos precios no se pudieron actualizar.' : 'Precios actualizados.', r?.ok === false ? 'error' : 'ok');
   } catch {
-    mostrarMensaje('No pudimos actualizar. Intenta más tarde.');
+    aviso('aviso-precios', 'No pudimos actualizar. Intenta más tarde.', 'error');
   } finally {
+    mostrarEsqueleto(false);
     boton.disabled = false;
+    pintarTodo();
   }
 });
 
+// ---------- Buscar ----------
+
+const ESTADOS = { ok: 'ok', 'sin-soporte': 'sin-soporte', bloqueado: 'bloqueado', limite: 'limite', error: 'error', 'sin-resultados': 'sin-soporte' };
+
+function pintarFuentes(fuentes) {
+  $('fuentes').replaceChildren(...fuentes.map((f) => el('li', { className: 'fuente estado-' + (ESTADOS[f.estado] || 'error') },
+    el('b', { textContent: f.tienda }), f.mensaje)));
+}
+
+$('form-buscar').addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) return;
+  $('buscar-btn').disabled = true;
+  $('resultados').replaceChildren();
+  aviso('aviso-buscar', 'Buscando…');
+
+  let r;
+  try {
+    r = await chrome.runtime.sendMessage({ tipo: 'buscar', q });
+  } catch {
+    r = { ok: false, error: 'No pudimos buscar. Intenta de nuevo.' };
+  }
+  $('buscar-btn').disabled = false;
+
+  if (!r?.ok) return aviso('aviso-buscar', r?.error || 'No pudimos buscar.', 'error');
+  pintarFuentes(r.fuentes);
+  if (!r.resultados.length) {
+    return aviso('aviso-buscar', 'No hay resultados automáticos para este producto. Pega su enlace en "Seguir un producto".');
+  }
+  aviso('aviso-buscar', `${r.resultados.length} resultados, del más barato al más caro.`, 'ok');
+  $('resultados').replaceChildren(...r.resultados.map(tarjetaResultado));
+});
+
+// ---------- Seguir por enlace ----------
+
+$('form-enlace').addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  const url = urlSegura($('enlace').value.trim());
+  if (!url) return aviso('aviso-enlace', 'Pega un enlace https completo del producto.', 'error');
+  const concedido = await chrome.permissions.request({ origins: [new URL(url).origin + '/*'] });
+  if (!concedido) return aviso('aviso-enlace', 'Necesitamos permiso para leer esa tienda.', 'error');
+
+  const valor = parseFloat($('objetivo-enlace').value);
+  aviso('aviso-enlace', 'Leyendo el precio…');
+  const r = await chrome.runtime.sendMessage({ tipo: 'agregar-enlace', url, objetivo: Number.isFinite(valor) ? valor : null });
+  if (r?.ok) {
+    $('enlace').value = '';
+    $('objetivo-enlace').value = '';
+    aviso('aviso-enlace', 'Listo: ya sigues este producto.', 'ok');
+    pintarTodo();
+    mostrarTab('precios');
+  } else {
+    aviso('aviso-enlace', r?.error || 'No pudimos seguir este producto.', 'error');
+  }
+});
+
+$('usar-pestana').addEventListener('click', async () => {
+  const [pestana] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const url = urlSegura(pestana?.url ?? '');
+  if (!url) return aviso('aviso-enlace', 'Esta página no se puede seguir. Abre la tienda y vuelve a intentarlo.', 'error');
+  $('enlace').value = url;
+  aviso('aviso-enlace', '');
+});
+
+$('elegir-btn').addEventListener('click', async () => {
+  const [pestana] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const url = urlSegura(pestana?.url ?? '');
+  if (!url) return aviso('aviso-enlace', 'Esta página no se puede usar. Abre la tienda del producto.', 'error');
+  const concedido = await chrome.permissions.request({ origins: [new URL(url).origin + '/*'] });
+  if (!concedido) return aviso('aviso-enlace', 'Necesitamos permiso para leer esta tienda.', 'error');
+  await chrome.scripting.executeScript({ target: { tabId: pestana.id }, files: ['content.js'] });
+  window.close(); // libera la página para que hagas clic en el precio
+});
+
+// ---------- Ajustes ----------
+
+async function guardarAjustes() {
+  await chrome.storage.local.set({ ajustes });
+}
+
+for (const radio of document.querySelectorAll('input[name="tema"]')) {
+  radio.addEventListener('change', async () => {
+    if (!radio.checked) return;
+    ajustes.tema = radio.value;
+    aplicarTema();
+    await guardarAjustes();
+  });
+}
+
+$('mostrar-demo').addEventListener('change', async () => {
+  ajustes.mostrarDemo = $('mostrar-demo').checked;
+  await guardarAjustes();
+  pintarTodo();
+});
+
+$('borrar').addEventListener('click', async () => {
+  if (!confirm('¿Borrar los productos que sigues y sus avisos? Esto no se puede deshacer.')) return;
+  await chrome.storage.local.remove(['seguidos', 'notificados']);
+  aviso('aviso-ajustes', 'Productos borrados.', 'ok');
+  pintarTodo();
+});
+
+async function cargarAjustes() {
+  const { ajustes: guardados = {} } = await chrome.storage.local.get('ajustes');
+  ajustes = { ...ajustes, ...guardados };
+  for (const radio of document.querySelectorAll('input[name="tema"]')) radio.checked = radio.value === ajustes.tema;
+  $('mostrar-demo').checked = Boolean(ajustes.mostrarDemo);
+  aplicarTema();
+}
+
+// ---------- Arranque ----------
+
 chrome.storage.onChanged.addListener((cambios, area) => {
-  if (area === 'local' && cambios.estado) pintar(cambios.estado.newValue);
+  if (area !== 'local') return;
+  if (cambios.estado || cambios.seguidos) pintarTodo();
 });
 
 (async () => {
-  const { estado } = await chrome.storage.local.get('estado');
-  pintar(estado);
+  await cargarAjustes();
+  mostrarTab('precios');
+  pintarTodo();
 })();
