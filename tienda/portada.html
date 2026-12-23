@@ -1,40 +1,33 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}
-body{width:440px;height:280px;overflow:hidden;background:#0f1115;color:#e7e9ee;font-family:system-ui,"Segoe UI",sans-serif;position:relative}
-.halo{position:absolute;right:-60px;top:-60px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(34,197,94,.35),transparent 70%)}
-.izq{position:absolute;left:34px;top:34px;width:230px}
-.marca{display:flex;align-items:center;gap:10px}
-.marca img{width:40px;height:40px;border-radius:10px}
-.marca span{font-size:15px;font-weight:650;letter-spacing:-.01em}
-h1{margin-top:22px;font-size:30px;line-height:1.1;font-weight:750;letter-spacing:-.02em}
-h1 em{font-style:normal;color:#22c55e}
-p{margin-top:12px;font-size:14px;color:#98a0ad;line-height:1.4}
-.chips{margin-top:16px;display:flex;gap:6px}
-.chip{font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(34,197,94,.14);color:#22c55e}
-.chip.g{background:#171a21;color:#98a0ad;border:1px solid #262b35}
-.tarjeta{position:absolute;right:30px;top:70px;width:160px;padding:14px;border-radius:14px;background:#171a21;border:1px solid rgba(34,197,94,.55);box-shadow:0 12px 30px rgba(0,0,0,.45)}
-.tarjeta .b{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,.14);color:#22c55e}
-.tarjeta .n{margin-top:8px;font-size:12px;font-weight:600;line-height:1.3}
-.tarjeta .pr{margin-top:6px;font-size:22px;font-weight:750;color:#22c55e;letter-spacing:-.01em}
-.tarjeta .t{margin-top:2px;font-size:11px;color:#98a0ad}
-.tarjeta .o{margin-top:10px;height:1px;background:#262b35}
-.tarjeta .m{margin-top:8px;font-size:10px;color:#98a0ad}
-.pie{position:absolute;left:34px;right:34px;bottom:22px;display:flex;justify-content:space-between;font-size:11px;color:#98a0ad}
+:root{--papel:#f4eee1;--hoja:#fffdf6;--tinta:#1d1a15;--suave:#6e655a;--rojo:#e0422c;--amarillo:#ffc83d;--display:"Bahnschrift","Arial Narrow","Franklin Gothic Medium",sans-serif}
+body{width:440px;height:280px;overflow:hidden;background:var(--papel);color:var(--tinta);font-family:"Segoe UI",system-ui,sans-serif;position:relative}
+.letrero{position:absolute;left:26px;top:26px;width:204px;background:var(--tinta);color:var(--amarillo);border-radius:12px;padding:12px 14px;box-shadow:0 3px 0 #000}
+.letrero small{display:block;font:600 9px/1 var(--display);letter-spacing:.18em;text-transform:uppercase;color:#d9cfb8}
+.letrero b{display:block;margin-top:6px;font:800 19px/1 var(--display);text-transform:uppercase;white-space:nowrap}
+h1{position:absolute;left:26px;top:122px;font:800 28px/1.05 var(--display);text-transform:uppercase;white-space:nowrap}
+h1 em{font-style:normal;color:var(--rojo)}
+p{position:absolute;left:26px;top:196px;width:200px;font-size:12px;color:var(--suave);line-height:1.4}
+.chips{position:absolute;left:26px;bottom:20px;display:flex;gap:6px}
+.chip{font:700 10px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;padding:6px 9px;border-radius:4px;background:var(--tinta);color:var(--hoja)}
+.chip.l{background:transparent;color:var(--tinta);border:1.5px solid var(--tinta)}
+.etiqueta{position:absolute;right:26px;top:44px;width:172px;padding:18px 14px 14px;background:var(--hoja);border:2px solid var(--rojo);border-radius:6px;transform:rotate(2deg);box-shadow:0 10px 22px -10px rgba(29,26,21,.4)}
+.etiqueta:before{content:"";position:absolute;top:7px;left:50%;margin-left:-5px;width:10px;height:10px;border-radius:50%;background:var(--papel);box-shadow:inset 0 0 0 1.5px #bfb39b}
+.etiqueta .n{font:700 12px/1.25 "Segoe UI",sans-serif;margin-top:4px}
+.etiqueta .pr{display:flex;align-items:flex-end;gap:3px;margin-top:6px;color:var(--rojo)}
+.etiqueta .pr .sim{font:700 14px/1 var(--display);margin-bottom:4px}
+.etiqueta .pr .num{font:800 38px/.9 var(--display)}
+.sello{margin:0 0 4px auto;padding:3px 5px;border:2px solid var(--rojo);border-radius:4px;color:var(--rojo);font:800 10px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;transform:rotate(-6deg);white-space:nowrap}
+.etiqueta .ir{margin-top:12px;background:var(--rojo);color:var(--hoja);font:700 11px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:8px;border-radius:4px}
 </style></head><body>
-<div class="halo"></div>
-<div class="izq">
-  <div class="marca"><img src="icon.png" alt=""><span>Monitor de precios</span></div>
-  <h1>Sabe cuándo<br>baja tu <em>precio</em></h1>
-  <p>Vigila productos y te avisa cuando entran en oferta.</p>
-  <div class="chips"><span class="chip">Gratis</span><span class="chip g">Sin cuenta</span></div>
-</div>
-<div class="tarjeta">
-  <span class="b">En oferta</span>
+<div class="letrero"><small>Vigilancia de precios</small><b>Monitor de precios</b></div>
+<h1>Sabe cuándo<br>baja tu <em>precio</em></h1>
+<p>Vigila productos y recibe un aviso cuando entran en oferta.</p>
+<div class="chips"><span class="chip">Gratis</span><span class="chip l">Sin cuenta</span></div>
+<div class="etiqueta">
   <div class="n">Audífonos Sony WH-1000XM5</div>
-  <div class="pr">$4,699</div>
-  <div class="t">Tu objetivo: $5,500</div>
-  <div class="o"></div>
-  <div class="m">Mejor precio hoy · Amazon</div>
+  <div class="pr"><span class="sim">$</span><span class="num">4,699</span><span class="sello">¡Oferta!</span></div>
+  <div class="ir">Ver oferta</div>
 </div>
 </body></html>

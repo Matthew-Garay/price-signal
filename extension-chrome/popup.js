@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const formato = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+const numero = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
 function el(tag, props = {}, ...hijos) {
   const nodo = Object.assign(document.createElement(tag), props);
@@ -36,47 +37,50 @@ const enOferta = (p) => tienePrecio(p) && p.en_oferta === true;
 // Ofertas primero, después el resto en el orden del archivo.
 const ordenar = (productos) => [...productos].sort((a, b) => Number(enOferta(b)) - Number(enOferta(a)));
 
-// Barra: cuánto falta para llegar al objetivo. Si ya está en oferta, se llena por completo.
-function barraObjetivo(p) {
+// Medidor de 10 segmentos: cuánto del camino hacia el objetivo ya cubre el precio actual.
+function medidor(p) {
   const objetivo = Number(p.precio_objetivo) || 0;
   const precio = p.mejor_precio;
-  if (enOferta(p)) {
-    return el('div', { className: 'objetivo' },
-      el('div', { className: 'objetivo-texto' },
-        el('span', {}, 'Por debajo de tu objetivo'),
-        el('b', { textContent: `${formato.format(objetivo - precio)} de ahorro` })),
-      el('div', { className: 'barra' }, el('i', { style: 'width:100%' })));
-  }
-  const porcentaje = Math.max(0, Math.min(100, Math.round((objetivo / precio) * 100)));
-  return el('div', { className: 'objetivo' },
-    el('div', { className: 'objetivo-texto' },
-      el('span', {}, `Objetivo ${formato.format(objetivo)}`),
-      el('b', { textContent: `Faltan ${formato.format(Math.max(0, precio - objetivo))}` })),
-    el('div', { className: 'barra' }, el('i', { style: `width:${porcentaje}%` })));
+  const llenos = enOferta(p) ? 10 : Math.max(0, Math.min(10, Math.round((objetivo / precio) * 10)));
+  const segmentos = el('div', { className: 'segmentos', 'aria-hidden': 'true' },
+    ...Array.from({ length: 10 }, (_, i) => el('i', { className: i < llenos ? 'on' : '' })));
+
+  const texto = enOferta(p)
+    ? el('div', { className: 'medidor-texto' },
+        el('span', {}, `Objetivo ${formato.format(objetivo)}`),
+        el('b', {}, `Ahorras ${formato.format(objetivo - precio)}`))
+    : el('div', { className: 'medidor-texto' },
+        el('span', {}, `Objetivo ${formato.format(objetivo)}`),
+        el('b', {}, `Faltan ${formato.format(Math.max(0, precio - objetivo))}`));
+
+  return el('div', { className: 'medidor' }, texto, segmentos);
 }
 
-function tarjeta(p) {
+function etiqueta(p) {
   const enlace = urlSegura(p.url);
   const oferta = enOferta(p);
-  const badge = oferta
-    ? el('span', { className: 'badge badge-oferta', textContent: 'EN OFERTA' })
-    : tienePrecio(p) && p.vigente === false
-      ? el('span', { className: 'badge badge-anterior', textContent: 'Dato anterior' })
+  const anterior = tienePrecio(p) && p.vigente === false;
+
+  const sello = oferta
+    ? el('span', { className: 'sello', textContent: '¡Oferta!' })
+    : anterior
+      ? el('span', { className: 'sello anterior', textContent: 'Dato anterior' })
       : null;
 
-  return el('li', { className: 'tarjeta' + (oferta ? ' en-oferta' : '') },
-    el('div', { className: 'fila' }, el('h2', { className: 'nombre', textContent: p.nombre || p.id }), badge),
+  return el('li', { className: 'etiqueta' + (oferta ? ' oferta' : '') },
+    sello,
+    el('div', { className: 'fila-superior' },
+      el('h2', { className: 'nombre', textContent: p.nombre || p.id }),
+      tienePrecio(p) && p.tienda ? el('span', { className: 'tienda', textContent: p.tienda }) : null),
     tienePrecio(p)
-      ? el('div', { className: 'precio-fila' },
-          el('span', { className: 'precio', textContent: formato.format(p.mejor_precio) }),
-          p.tienda ? el('span', { className: 'tienda', textContent: p.tienda }) : null)
-      : el('div', { className: 'precio-fila' }, el('span', { className: 'precio', textContent: 'Sin precio' })),
-    tienePrecio(p) ? barraObjetivo(p) : null,
+      ? el('div', { className: 'precio-linea' },
+          el('span', { className: 'moneda', textContent: '$' }),
+          el('span', { className: 'precio', textContent: numero.format(p.mejor_precio) }))
+      : el('div', { className: 'precio-linea' }, el('span', { className: 'precio', textContent: 'Sin precio' })),
+    tienePrecio(p) ? medidor(p) : null,
     p.titulo ? el('p', { className: 'titulo', textContent: p.titulo, title: p.titulo }) : null,
-    enlace
-      ? el('a', { className: 'comprar', href: enlace, target: '_blank', rel: 'noopener noreferrer',
-          textContent: oferta ? 'Comprar en la tienda' : 'Ver en la tienda' })
-      : null,
+    enlace ? el('a', { className: 'ir', href: enlace, target: '_blank', rel: 'noopener noreferrer',
+      textContent: oferta ? 'Ir a la tienda · oferta' : 'Ver en la tienda' }) : null,
   );
 }
 
@@ -85,7 +89,7 @@ function pintar(estado) {
     ? estado.datos.productos.filter((p) => p && typeof p === 'object')
     : [];
 
-  $('lista').replaceChildren(...ordenar(productos).map(tarjeta));
+  $('lista').replaceChildren(...ordenar(productos).map(etiqueta));
   $('vacio').hidden = productos.length > 0;
   $('resumen').hidden = productos.length === 0;
   $('n-productos').textContent = String(productos.length);
