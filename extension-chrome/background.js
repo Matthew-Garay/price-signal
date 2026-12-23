@@ -1,6 +1,7 @@
 // Service worker: cada 60 minutos lee precios.json desde GitHub, guarda el resultado
 // para el popup y avisa de las ofertas nuevas sin repetir el mismo precio.
 
+const URL_PRECIOS = 'https://raw.githubusercontent.com/Matthew-Garay/monitor-precios/main/precios.json';
 const ALARMA = 'revisar-precios';
 const MINUTOS = 60;
 const PREFIJO_NOTIFICACION = 'oferta:';
@@ -73,15 +74,10 @@ async function notificarOfertas(productos) {
 }
 
 async function revisar() {
-  const { urlPrecios = '', estado: anterior = {} } = await chrome.storage.local.get(['urlPrecios', 'estado']);
-  if (!urlPrecios) {
-    const error = 'Pega la URL raw de tu precios.json en Configuración.';
-    await chrome.storage.local.set({ estado: { ...anterior, error, revisadoEn: Date.now() } });
-    return { ok: false, error };
-  }
+  const { estado: anterior = {} } = await chrome.storage.local.get('estado');
 
   try {
-    const datos = await descargarPrecios(urlPrecios);
+    const datos = await descargarPrecios(URL_PRECIOS);
     // Primero se guarda el estado: el clic en la notificación busca ahí la URL del producto.
     await chrome.storage.local.set({ estado: { datos, error: '', revisadoEn: Date.now() } });
     await notificarOfertas(datos.productos);
