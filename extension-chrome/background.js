@@ -1,10 +1,14 @@
-// Service worker de Monitor de precios (v2).
+// Service worker de PricePulse (v2.1).
 // 1) Lista publicada en GitHub (precios.json), revisada cada hora.
-// 2) Productos seguidos por enlace: se lee el precio de su página (JSON-LD, meta o selector elegido).
-// 3) Búsqueda por nombre en Mercado Libre (API pública). Las tiendas sin búsqueda permitida se
-//    marcan como "sin soporte automático". No se usan claves de terceros.
+// 2) Productos seguidos por enlace: se abre su página en una pestaña en segundo plano y se lee el precio
+//    (JSON-LD, meta o selector elegido).
+// 3) Búsqueda por nombre en Mercado Libre (API pública; a veces la bloquea). Las tiendas sin búsqueda
+//    permitida se marcan como "sin soporte automático".
 
 const URL_PRECIOS = 'https://raw.githubusercontent.com/Matthew-Garay/monitor-precios/main/precios.json';
+const URL_HISTORIAL = 'https://raw.githubusercontent.com/Matthew-Garay/monitor-precios/main/historial.json';
+const ESTADOS_OFERTA = ['en_oferta', 'minimo_historico'];
+const PUNTOS_GRAFICA = 30;
 const URL_ML_BUSQUEDA = 'https://api.mercadolibre.com/sites/MLM/search';
 const ALARMA = 'revisar';
 const MINUTOS_ALARMA = 60;
@@ -62,101 +66,146 @@ function parsePrecio(valor) {
 }
 
 // ---------- Leer precios de una página ----------
+// La página se abre en una pestaña en segundo plano: así corre su JavaScript (muchas tiendas
+// muestran el precio con script), se usan tus cookies y se ve lo mismo que tú ves. La pestaña
+// se cierra al terminar.
 
-function buscarProductoLd(nodo) {
-  if (!nodo || typeof nodo !== 'object') return null;
-  if (Array.isArray(nodo)) {
-    for (const n of nodo) {
-      const r = buscarProductoLd(n);
-      if (r) return r;
+const TIEMPO_CARGA_MS = 30000;
+
+// Se inyecta en la página con chrome.scripting: debe ser autocontenida (no usa nada de este archivo).
+// Reintenta hasta 10 s porque el precio puede aparecer después de cargar.
+async function leerPrecioEnPagina(selector) {
+  const parsePrecio = (valor) => {
+    if (typeof valor === 'number') return valor;
+    const texto = String(valor ?? '').match(/\d(?:[\d.,]*\d)?/)?.[0];
+    if (!texto) return NaN;
+    const ultimoPunto = texto.lastIndexOf('.');
+    const ultimaComa = texto.lastIndexOf(',');
+    let s = texto;
+    if (ultimoPunto > -1 && ultimaComa > -1) {
+      s = ultimoPunto > ultimaComa ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.');
+    } else {
+      const separador = ultimoPunto > -1 ? '.' : ultimaComa > -1 ? ',' : '';
+      if (separador) {
+        const partes = s.split(separador);
+        const miles = partes.length > 2 || partes[partes.length - 1].length === 3;
+        s = miles ? partes.join('') : partes.join('.');
+      }
+    }
+    return parseFloat(s);
+  };
+  const meta = (propiedad) =>
+    document.querySelector(`meta[property="${propiedad}"], meta[name="${propiedad}"], meta[itemprop="${propiedad}"]`)?.getAttribute('content') || '';
+  const buscarProducto = (nodo) => {
+    if (!nodo || typeof nodo !== 'object') return null;
+    if (Array.isArray(nodo)) {
+      for (const n of nodo) {
+        const r = buscarProducto(n);
+        if (r) return r;
+      }
+      return null;
+    }
+    if ([].concat(nodo['@type'] || []).includes('Product')) return nodo;
+    return buscarProducto(nodo['@graph']);
+  };
+  const precioDeOfertas = (ofertas) => {
+    for (const o of [].concat(ofertas || [])) {
+      const precio = parsePrecio(o?.price ?? o?.lowPrice);
+      if (Number.isFinite(precio) && precio > 0) return { precio, moneda: o.priceCurrency || '' };
     }
     return null;
-  }
-  if ([].concat(nodo['@type'] || []).includes('Product')) return nodo;
-  return buscarProductoLd(nodo['@graph']);
-}
-
-function precioDeOfertas(ofertas) {
-  for (const o of [].concat(ofertas || [])) {
-    const precio = parsePrecio(o?.price ?? o?.lowPrice);
-    if (Number.isFinite(precio)) return { precio, moneda: o.priceCurrency || '' };
-  }
-  return null;
-}
-
-function metaContenido(html, propiedad) {
-  const etiqueta = html.match(new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${propiedad}["'][^>]*>`, 'i'))?.[0];
-  return etiqueta?.match(/content=["']([^"']*)["']/i)?.[1] ?? '';
-}
-
-function extraerDeHtml(html) {
-  for (const [, json] of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
-    let datos;
-    try { datos = JSON.parse(json); } catch { continue; }
-    const producto = buscarProductoLd(datos);
-    const oferta = producto && precioDeOfertas(producto.offers);
-    if (oferta) {
-      const imagen = [].concat(producto.image || [])[0];
-      return {
-        nombre: String(producto.name || ''),
-        imagen: typeof imagen === 'object' ? (imagen?.url || '') : (imagen || ''),
-        ...oferta,
-      };
-    }
-  }
-  const precio = parsePrecio(metaContenido(html, 'product:price:amount') || metaContenido(html, 'og:price:amount'));
-  if (!Number.isFinite(precio)) return null;
-  return {
-    nombre: metaContenido(html, 'og:title'),
-    imagen: metaContenido(html, 'og:image'),
-    precio,
-    moneda: metaContenido(html, 'product:price:currency') || metaContenido(html, 'og:price:currency'),
   };
+  const extraer = () => {
+    if (selector) {
+      let el = null;
+      try { el = document.querySelector(selector); } catch { el = null; }
+      const precio = parsePrecio(el?.textContent);
+      if (Number.isFinite(precio) && precio > 0) return { precio, nombre: '', moneda: '', imagen: '' };
+    }
+    for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+      let datos;
+      try { datos = JSON.parse(script.textContent); } catch { continue; }
+      const producto = buscarProducto(datos);
+      const oferta = producto && precioDeOfertas(producto.offers);
+      if (oferta) {
+        const imagen = [].concat(producto.image || [])[0];
+        return {
+          nombre: String(producto.name || ''),
+          imagen: typeof imagen === 'object' ? (imagen?.url || '') : (imagen || ''),
+          ...oferta,
+        };
+      }
+    }
+    const precio = parsePrecio(meta('product:price:amount') || meta('og:price:amount'));
+    if (Number.isFinite(precio) && precio > 0) {
+      return { nombre: meta('og:title'), imagen: meta('og:image'), precio, moneda: meta('product:price:currency') || meta('og:price:currency') };
+    }
+    return null;
+  };
+
+  const inicio = Date.now();
+  while (true) {
+    const datos = extraer();
+    if (datos) return { datos };
+    if (Date.now() - inicio > 10000) {
+      const texto = `${document.title} ${(document.body?.innerText || '').slice(0, 2000)}`;
+      return { datos: null, bloqueada: /captcha|robot|verifica(r|ción)|access denied|acceso denegado/i.test(texto) };
+    }
+    await new Promise((resolver) => setTimeout(resolver, 500));
+  }
 }
 
-// El service worker no tiene DOM: un documento offscreen lee el selector elegido.
-async function textoDeSelector(html, selector) {
-  if (!(await chrome.offscreen.hasDocument())) {
-    try {
-      await chrome.offscreen.createDocument({
-        url: 'offscreen.html',
-        reasons: ['DOM_PARSER'],
-        justification: 'Leer el precio que el usuario eligió en la página',
-      });
-    } catch { /* ya existe */ }
-  }
-  const respuesta = await chrome.runtime.sendMessage({ tipo: 'texto-selector', html, selector });
-  return typeof respuesta === 'string' ? respuesta : '';
+function esperarCarga(tabId) {
+  return new Promise((resolver, rechazar) => {
+    let limite;
+    const alCambiar = (id, info) => {
+      if (id === tabId && info.status === 'complete') terminar(null);
+    };
+    const terminar = (error) => {
+      clearTimeout(limite);
+      chrome.tabs.onUpdated.removeListener(alCambiar);
+      error ? rechazar(error) : resolver();
+    };
+    limite = setTimeout(() => terminar(new Error('La tienda tardó demasiado en responder.')), TIEMPO_CARGA_MS);
+    chrome.tabs.onUpdated.addListener(alCambiar);
+    chrome.tabs.get(tabId).then((t) => { if (t.status === 'complete') terminar(null); }, () => terminar(new Error('No pudimos abrir la tienda.')));
+  });
 }
 
 async function permisoParaUrl(url) {
   return chrome.permissions.contains({ origins: [new URL(url).origin + '/*'] });
 }
 
-async function descargarPagina(url) {
-  if (!(await permisoParaUrl(url))) throw new Error('Falta el permiso para leer esta tienda. Vuelve a agregarla.');
-  let respuesta;
+async function leerEnPestana(url, selector) {
+  let pestana;
   try {
-    respuesta = await fetch(url, { cache: 'no-store', credentials: 'omit', headers: { Accept: 'text/html' } });
+    pestana = await chrome.tabs.create({ url, active: false });
   } catch {
-    throw new Error('Sin conexión o la tienda no respondió.');
+    throw new Error('No pudimos abrir la tienda. Intenta de nuevo.');
   }
-  if ([403, 429, 503].includes(respuesta.status)) throw new Error('La tienda bloqueó la consulta automática. Intenta más tarde.');
-  if (!respuesta.ok) throw new Error(`La tienda respondió ${respuesta.status}.`);
-  return respuesta.text();
+  try {
+    await esperarCarga(pestana.id);
+    let resultado;
+    try {
+      [resultado] = await chrome.scripting.executeScript({ target: { tabId: pestana.id }, func: leerPrecioEnPagina, args: [selector] });
+    } catch {
+      throw new Error('No pudimos leer la página de la tienda.');
+    }
+    if (resultado?.result?.datos) return resultado.result.datos;
+    if (resultado?.result?.bloqueada) throw new Error('La tienda pidió verificación (CAPTCHA). Abre la página en tu navegador y vuelve a intentar más tarde.');
+    throw new Error(selector
+      ? 'El precio elegido ya no aparece en la página. Vuelve a elegirlo.'
+      : 'No encontramos el precio. Usa "Capturar precio en la página".');
+  } finally {
+    chrome.tabs.remove(pestana.id).catch(() => {});
+  }
 }
 
 async function leerPrecio(url, selector = '') {
-  const html = await descargarPagina(url);
-  if (selector) {
-    const precio = parsePrecio(await textoDeSelector(html, selector));
-    if (Number.isFinite(precio)) return { precio, nombre: '', moneda: '', imagen: '' };
-  }
-  const datos = extraerDeHtml(html);
-  if (datos && Number.isFinite(datos.precio)) return datos;
-  throw new Error(selector
-    ? 'El precio elegido ya no aparece en la página. Vuelve a elegirlo.'
-    : 'No encontramos el precio. Usa "Elegir precio con un clic".');
+  if (!(await permisoParaUrl(url))) throw new Error('Falta el permiso para leer esta tienda. Vuelve a agregarla.');
+  const datos = await leerEnPestana(url, selector);
+  if (!Number.isFinite(datos.precio) || datos.precio <= 0) throw new Error('No encontramos el precio. Usa "Capturar precio en la página".');
+  return datos;
 }
 
 // ---------- Lista publicada en GitHub ----------
@@ -172,13 +221,35 @@ async function descargarPublicados() {
   return datos;
 }
 
+// Series de precios por producto (historial.json). Si falla, la extensión usa la serie de precios.json.
+async function descargarSeries() {
+  try {
+    const url = new URL(URL_HISTORIAL);
+    url.searchParams.set('_', String(Date.now()));
+    const respuesta = await fetch(url, { cache: 'no-store' });
+    if (!respuesta.ok) return {};
+    const datos = await respuesta.json();
+    const series = {};
+    for (const [id, producto] of Object.entries(datos?.productos ?? {})) {
+      series[id] = (producto?.registros ?? [])
+        .map((r) => r?.precio)
+        .filter((precio) => typeof precio === 'number' && Number.isFinite(precio))
+        .slice(-PUNTOS_GRAFICA);
+    }
+    return series;
+  } catch {
+    return {};
+  }
+}
+
 async function notificarPublicados(productos) {
   const { notificados = {} } = await chrome.storage.local.get('notificados');
   const siguiente = {};
   for (const p of productos) {
     if (!p || typeof p.id !== 'string') continue;
     const precio = Number(p.mejor_precio);
-    if (!p.en_oferta || p.mejor_precio === null || !Number.isFinite(precio)) continue;
+    const enOferta = p.en_oferta === true || ESTADOS_OFERTA.includes(p.estadisticas?.estado);
+    if (!enOferta || p.mejor_precio === null || !Number.isFinite(precio)) continue;
     const previo = notificados[p.id];
     siguiente[p.id] = previo === undefined ? precio : Math.min(previo, precio);
     if (previo !== undefined && precio >= previo) continue;
@@ -187,7 +258,7 @@ async function notificarPublicados(productos) {
         type: 'basic',
         iconUrl: 'icon.png',
         title: '¡Oferta encontrada!',
-        message: `${p.nombre}\n${formato.format(precio)} en ${p.tienda || 'tienda'} · objetivo ${formato.format(Number(p.precio_objetivo) || 0)}`,
+        message: `${p.nombre}\n${p.estadisticas?.estado === 'minimo_historico' ? 'Mínimo histórico: ' : ''}${formato.format(precio)} en ${p.tienda || 'tienda'} · objetivo ${formato.format(Number(p.precio_objetivo) || 0)}`,
         priority: 2,
       });
     } catch (error) {
@@ -200,9 +271,9 @@ async function notificarPublicados(productos) {
 async function revisarPublicados() {
   const { estado: anterior = {} } = await chrome.storage.local.get('estado');
   try {
-    const datos = await descargarPublicados();
+    const [datos, series] = await Promise.all([descargarPublicados(), descargarSeries()]);
     // Primero se guarda el estado: el clic en la notificación busca ahí la URL del producto.
-    await chrome.storage.local.set({ estado: { datos, error: '', revisadoEn: Date.now() } });
+    await chrome.storage.local.set({ estado: { datos, series, error: '', revisadoEn: Date.now() } });
     await notificarPublicados(datos.productos);
     return { ok: true };
   } catch (error) {
@@ -218,7 +289,13 @@ async function revisarPublicados() {
 const leerSeguidos = async () => (await chrome.storage.local.get('seguidos')).seguidos ?? [];
 const guardarSeguidos = (lista) => chrome.storage.local.set({ seguidos: lista });
 
-function nuevoSeguido({ url, selector = '', objetivo = null, lectura, tienda }) {
+// '#Audio  #sony' -> ['audio', 'sony']. Máximo 5 etiquetas de 20 caracteres.
+function normalizarEtiquetas(texto) {
+  const etiquetas = String(texto ?? '').toLowerCase().match(/#?[\p{L}\p{N}_-]+/gu) ?? [];
+  return [...new Set(etiquetas.map((e) => e.replace(/^#/, '').slice(0, 20)).filter(Boolean))].slice(0, 5);
+}
+
+function nuevoSeguido({ url, selector = '', objetivo = null, tags = [], lectura, tienda }) {
   const ahora = Date.now();
   return {
     id: String(ahora),
@@ -229,6 +306,7 @@ function nuevoSeguido({ url, selector = '', objetivo = null, lectura, tienda }) 
     imagen: urlSegura(lectura.imagen ?? '') ?? '',
     moneda: lectura.moneda || '',
     objetivo: Number.isFinite(objetivo) && objetivo > 0 ? objetivo : null,
+    tags,
     precio: lectura.precio,
     precioInicial: lectura.precio,
     precioMin: lectura.precio,
@@ -238,7 +316,7 @@ function nuevoSeguido({ url, selector = '', objetivo = null, lectura, tienda }) 
   };
 }
 
-async function agregarPorEnlace({ url, objetivo }) {
+async function agregarPorEnlace({ url, objetivo, tags }) {
   const destino = urlSegura(limpiar(url, 2000));
   if (!destino) throw new Error('Pega un enlace https completo del producto.');
   const lista = await leerSeguidos();
@@ -246,7 +324,7 @@ async function agregarPorEnlace({ url, objetivo }) {
   if (lista.length >= MAX_SEGUIDOS) throw new Error(`Puedes seguir hasta ${MAX_SEGUIDOS} productos.`);
 
   const lectura = await leerPrecio(destino);
-  await guardarSeguidos([nuevoSeguido({ url: destino, objetivo, lectura, tienda: hostDe(destino) }), ...lista]);
+  await guardarSeguidos([nuevoSeguido({ url: destino, objetivo, tags: normalizarEtiquetas(tags), lectura, tienda: hostDe(destino) }), ...lista]);
   return { ok: true };
 }
 
@@ -333,6 +411,8 @@ async function revisarSeguidos({ forzar = false } = {}) {
 // ---------- Búsqueda por nombre ----------
 
 const PALABRAS_VACIAS = new Set(['de', 'la', 'el', 'los', 'las', 'con', 'para', 'y', 'o', 'en', 'un', 'una', 'del', 'por', 'sin']);
+// Artículos que no son producto nuevo: no se muestran si la búsqueda no los pide.
+const NO_NUEVO = ['reacondicionado', 'reacondicionada', 'renewed', 'refurbished', 'usado', 'usada', 'seminuevo', 'seminueva', 'open box'];
 const ACCESORIOS = ['funda', 'fundas', 'estuche', 'cable', 'cables', 'repuesto', 'soporte', 'protector', 'mica', 'cargador', 'adaptador', 'correa'];
 
 function palabrasClave(texto) {
@@ -346,6 +426,7 @@ function esMismoProducto(titulo, consulta) {
   const enTitulo = new Set(palabrasClave(titulo));
   const compacto = sinAcentos(titulo).replace(/[^a-z0-9]/g, '');
   if (ACCESORIOS.some((a) => enTitulo.has(a) && !claves.includes(a))) return false;
+  if (NO_NUEVO.some((x) => sinAcentos(titulo).includes(x) && !claves.some((c) => x.includes(c)))) return false;
   const esta = (c) => enTitulo.has(c) || compacto.includes(c);
   if (claves.some((c) => /\d/.test(c) && !esta(c))) return false;
   return claves.filter(esta).length / claves.length >= 0.6;
@@ -428,7 +509,7 @@ async function manejar(mensaje, remitente) {
 }
 
 chrome.runtime.onMessage.addListener((mensaje, remitente, responder) => {
-  if (!TIPOS.has(mensaje?.tipo)) return false; // mensajes de otros documentos (offscreen)
+  if (!TIPOS.has(mensaje?.tipo)) return false;
   manejar(mensaje, remitente).then(responder, (error) => responder({ ok: false, error: error?.message || 'Error inesperado.' }));
   return true;
 });

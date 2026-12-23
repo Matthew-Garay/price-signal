@@ -1,97 +1,223 @@
-// Se inyecta solo cuando el usuario pulsa "Elegir precio con un clic" (permiso activeTab).
-// Resalta el elemento bajo el cursor, descarta precios tachados y envía el selector al service worker.
+// PricePulse · selector visual. Se inyecta solo cuando el usuario pulsa "Capturar precio en esta página".
+// Resalta el elemento bajo el cursor, ignora precios tachados, genera un selector CSS estable y
+// muestra el JSON listo para pegar en productos.json (urls_personalizadas).
 (() => {
-  if (window.__monitorPrecios) return;
-  window.__monitorPrecios = true;
+  if (window.__pricePulseCaptura) return;
+  window.__pricePulseCaptura = true;
 
-  const estilo = document.createElement('style');
-  estilo.textContent = '.__mp-resalte{outline:3px solid #b93a22!important;outline-offset:2px!important;cursor:crosshair!important}';
+  const host = document.createElement('div');
+  host.setAttribute('data-pricepulse', '');
+  host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
+  document.documentElement.appendChild(host);
+  const raiz = host.attachShadow({ mode: 'closed' });
+  raiz.innerHTML = `
+    <style>
+      :host { all: initial; }
+      .marco { position: fixed; border: 2px solid #8b9dff; background: rgba(139, 157, 255, .14);
+        border-radius: 6px; pointer-events: none; transition: all 80ms ease-out; box-sizing: border-box; display: none; }
+      .barra, .panel { font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #ececf1;
+        background: #16181d; border: 1px solid #262a33; box-shadow: 0 12px 40px rgba(0,0,0,.45);
+        pointer-events: auto; box-sizing: border-box; }
+      .barra { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 12px;
+        border-radius: 10px; white-space: nowrap; }
+      .barra b { color: #8b9dff; font-weight: 600; }
+      .aviso { margin-top: 6px; font-size: 12px; color: #9097a6; }
+      .aviso.error { color: #f87171; }
+      .panel { position: fixed; right: 16px; bottom: 16px; width: 320px; padding: 14px; border-radius: 12px; }
+      .panel h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+      .panel p { margin: 0 0 8px; color: #9097a6; font-size: 12px; }
+      .panel pre { margin: 0 0 10px; padding: 10px; border-radius: 8px; background: #0e0f12; color: #ececf1;
+        font: 11.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow: auto; }
+      .fila { display: flex; gap: 8px; justify-content: flex-end; }
+      button { font: inherit; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+        border: 1px solid #262a33; background: transparent; color: #ececf1; }
+      button.primario { background: #8b9dff; border-color: #8b9dff; color: #0b0c10; }
+      button:focus-visible { outline: 2px solid #8b9dff; outline-offset: 2px; }
+      [hidden] { display: none !important; }
+    </style>
+    <div class="marco"></div>
+    <div class="barra">Haz clic en el precio · <b>Esc</b> cancela</div>
+    <div class="panel" hidden></div>`;
 
-  const aviso = document.createElement('div');
-  aviso.setAttribute('role', 'status');
-  aviso.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;' +
-    'background:#17161a;color:#ffc83d;font:700 14px system-ui,sans-serif;padding:10px 16px;border-radius:10px;' +
-    'box-shadow:0 6px 18px rgba(0,0,0,.35);transition:opacity .2s';
-  aviso.textContent = 'Haz clic en el precio actual · Esc para cancelar';
-  document.documentElement.append(estilo, aviso);
+  const marco = raiz.querySelector('.marco');
+  const barra = raiz.querySelector('.barra');
+  const panel = raiz.querySelector('.panel');
 
-  const tachado = (el) => {
-    for (let n = el; n && n !== document.body; n = n.parentElement) {
-      if ((getComputedStyle(n).textDecorationLine || '').includes('line-through')) return true;
-      if (['S', 'DEL', 'STRIKE'].includes(n.tagName)) return true;
+  const cssEscape = (texto) => (window.CSS && CSS.escape ? CSS.escape(texto) : String(texto).replace(/[^a-zA-Z0-9_-]/g, '\\$&'));
+  const claseEstable = (c) => c.length <= 32 && !/\d{3,}/.test(c) && !/^(css|sc|jsx|js|svelte|ng)-/.test(c);
+
+  // Tachado: el elemento o alguno de sus ancestros tiene del/s/strike o line-through.
+  function estaTachado(nodo) {
+    for (let x = nodo; x && x.nodeType === 1; x = x.parentElement) {
+      if (x.matches('del, s, strike')) return true;
+      if (getComputedStyle(x).textDecorationLine.includes('line-through')) return true;
     }
     return false;
-  };
-
-  // Ruta CSS corta: usa el id si es único; si no, tipo de elemento y posición entre hermanos.
-  const selectorDe = (el) => {
-    const partes = [];
-    for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
-      if (n.id && document.querySelectorAll('#' + CSS.escape(n.id)).length === 1) {
-        partes.unshift('#' + CSS.escape(n.id));
-        break;
-      }
-      let pos = 1;
-      for (let h = n.previousElementSibling; h; h = h.previousElementSibling) {
-        if (h.tagName === n.tagName) pos++;
-      }
-      partes.unshift(`${n.tagName.toLowerCase()}:nth-of-type(${pos})`);
-    }
-    return partes.join(' > ');
-  };
-
-  let actual = null;
-  const marcar = (e) => {
-    if (e.target === aviso) return;
-    actual?.classList.remove('__mp-resalte');
-    actual = e.target;
-    actual.classList.add('__mp-resalte');
-  };
-
-  const terminar = (texto) => {
-    removeEventListener('mouseover', marcar, true);
-    removeEventListener('click', elegir, true);
-    removeEventListener('keydown', tecla, true);
-    actual?.classList.remove('__mp-resalte');
-    estilo.remove();
-    aviso.textContent = texto;
-    setTimeout(() => aviso.remove(), 2500);
-    window.__monitorPrecios = false;
-  };
-
-  async function elegir(e) {
-    if (e.target === aviso) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const el = e.target;
-    if (tachado(el)) {
-      aviso.textContent = 'Ese precio está tachado. Elige el precio actual.';
-      return;
-    }
-    const texto = (el.innerText || el.textContent || '').trim();
-    if (!/\d/.test(texto)) {
-      aviso.textContent = 'Ese elemento no tiene un precio. Prueba con otro · Esc para cancelar';
-      return;
-    }
-    try {
-      const respuesta = await chrome.runtime.sendMessage({
-        tipo: 'precio-elegido',
-        url: location.href,
-        selector: selectorDe(el),
-        texto: texto.slice(0, 80),
-        nombre: document.querySelector('meta[property="og:title"]')?.content || document.title,
-      });
-      terminar(respuesta?.ok ? 'Listo: seguimos este precio.' : (respuesta?.error || 'No pudimos guardarlo.'));
-    } catch {
-      terminar('No pudimos guardarlo. Vuelve a intentarlo.');
-    }
   }
 
-  const tecla = (e) => {
-    if (e.key === 'Escape') terminar('Cancelado.');
-  };
+  // Texto vigente del elemento: sin los textos tachados que estén dentro de él.
+  function textoVigente(el) {
+    const partes = [];
+    const recorrer = (nodo) => {
+      for (const hijo of nodo.childNodes) {
+        if (hijo.nodeType === 3) {
+          if (!estaTachado(hijo.parentElement)) partes.push(hijo.textContent);
+        } else if (hijo.nodeType === 1 && !hijo.matches('del, s, strike')) {
+          recorrer(hijo);
+        }
+      }
+    };
+    recorrer(el);
+    return partes.join(' ').replace(/\s+/g, ' ').trim();
+  }
 
-  addEventListener('mouseover', marcar, true);
-  addEventListener('click', elegir, true);
-  addEventListener('keydown', tecla, true);
+  // Selector CSS que apunta solo a este elemento. Prefiere #id y clases; si no es único, añade posiciones.
+  function selectorEstable(el) {
+    const unicoEn = (sel) => {
+      try {
+        const encontrados = document.querySelectorAll(sel);
+        return encontrados.length === 1 && encontrados[0] === el;
+      } catch { return false; }
+    };
+    if (el.id && !/\d{4,}/.test(el.id)) {
+      const sel = '#' + cssEscape(el.id);
+      if (unicoEn(sel)) return sel;
+    }
+    let sel = '';
+    for (let n = el; n && n.nodeType === 1 && n.tagName !== 'HTML'; n = n.parentElement) {
+      let parte = n.tagName.toLowerCase();
+      const clases = [...n.classList].filter(claseEstable).slice(0, 2);
+      if (clases.length) parte += clases.map((c) => '.' + cssEscape(c)).join('');
+      if (n.parentElement) {
+        const hermanos = [...n.parentElement.children].filter((h) => h.tagName === n.tagName);
+        if (hermanos.length > 1) parte += `:nth-of-type(${hermanos.indexOf(n) + 1})`;
+      }
+      sel = sel ? `${parte} > ${sel}` : parte;
+      if (unicoEn(sel)) return sel;
+    }
+    return sel;
+  }
+
+  const nombreProducto = () => (document.querySelector('h1')?.textContent || document.title || '').trim().slice(0, 160);
+
+  let objetivoActual = null;
+  function resaltar(el) {
+    if (!el || el.closest?.('[data-pricepulse]')) return;
+    const r = el.getBoundingClientRect();
+    marco.style.display = 'block';
+    marco.style.left = `${r.left}px`;
+    marco.style.top = `${r.top}px`;
+    marco.style.width = `${r.width}px`;
+    marco.style.height = `${r.height}px`;
+    objetivoActual = el;
+  }
+
+  function mostrarAviso(texto) {
+    let aviso = barra.querySelector('.aviso');
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.className = 'aviso error';
+      barra.appendChild(aviso);
+    }
+    aviso.textContent = texto;
+  }
+
+  function quitarEscuchas() {
+    document.removeEventListener('mousemove', alMover, true);
+    document.removeEventListener('click', alClic, true);
+    document.removeEventListener('mousedown', bloquear, true);
+  }
+
+  function cerrar() {
+    quitarEscuchas();
+    document.removeEventListener('keydown', alTecla, true);
+    host.remove();
+    window.__pricePulseCaptura = false;
+  }
+
+  function alMover(e) {
+    resaltar(document.elementFromPoint(e.clientX, e.clientY));
+  }
+
+  // Evita que la página reaccione (enlaces, menús) mientras eliges el precio.
+  function bloquear(e) {
+    if (e.composedPath().includes(host)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  async function alClic(e) {
+    if (e.composedPath().includes(host)) return; // botones del panel
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const el = objetivoActual;
+    if (!el) return;
+    if (estaTachado(el)) return mostrarAviso('Ese precio está tachado. Haz clic en el precio vigente.');
+    const texto = textoVigente(el);
+    if (!/\d/.test(texto)) return mostrarAviso('No veo un número en ese elemento. Prueba con el precio.');
+
+    const selector = selectorEstable(el);
+    const url = location.href;
+    const tienda = location.hostname.replace(/^www\./, '');
+    let respuesta;
+    try {
+      respuesta = await chrome.runtime.sendMessage({ tipo: 'precio-elegido', url, selector, texto, nombre: nombreProducto() });
+    } catch {
+      respuesta = { ok: false, error: 'No pudimos guardar el precio. Recarga la página e intenta de nuevo.' };
+    }
+    mostrarResultado(respuesta, { tienda, url, selector_css: selector });
+  }
+
+  function mostrarResultado(respuesta, datos) {
+    quitarEscuchas();
+    marco.style.display = 'none';
+    objetivoActual = null;
+    barra.hidden = true;
+    panel.hidden = false;
+    panel.replaceChildren();
+
+    const titulo = document.createElement('h2');
+    titulo.textContent = respuesta?.ok ? 'Precio capturado' : 'No se pudo guardar';
+    const detalle = document.createElement('p');
+    detalle.textContent = respuesta?.ok
+      ? 'Ya lo sigues en Tus productos. Para la lista publicada, pega este bloque en urls_personalizadas de tu producto en productos.json:'
+      : (respuesta?.error || 'Intenta de nuevo.');
+    panel.append(titulo, detalle);
+
+    const json = JSON.stringify(datos, null, 2);
+    if (respuesta?.ok) {
+      const pre = document.createElement('pre');
+      pre.textContent = json;
+      panel.append(pre);
+    }
+    const fila = document.createElement('div');
+    fila.className = 'fila';
+    if (respuesta?.ok) {
+      const copiar = document.createElement('button');
+      copiar.type = 'button';
+      copiar.className = 'primario';
+      copiar.textContent = 'Copiar JSON';
+      copiar.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(json); copiar.textContent = 'Copiado'; } catch { copiar.textContent = 'No se pudo copiar'; }
+      });
+      fila.append(copiar);
+    }
+    const salir = document.createElement('button');
+    salir.type = 'button';
+    salir.textContent = 'Cerrar';
+    salir.addEventListener('click', cerrar);
+    fila.append(salir);
+    panel.append(fila);
+    // Sin escuchas de la página: el panel sigue activo hasta que lo cierres.
+    document.addEventListener('keydown', alTecla, true);
+  }
+
+  function alTecla(e) {
+    if (e.key === 'Escape') cerrar();
+  }
+
+  document.addEventListener('mousemove', alMover, true);
+  document.addEventListener('mousedown', bloquear, true);
+  document.addEventListener('click', alClic, true);
+  document.addEventListener('keydown', alTecla, true);
 })();

@@ -1,110 +1,135 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-tema="oscuro">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Monitor de precios</title>
+  <title>PricePulse</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header class="encabezado">
-    <div class="marca">
-      <img src="icon.png" alt="" width="32" height="32">
-      <div>
-        <h1>Monitor de precios</h1>
-        <p id="actualizado" class="suave">Sin datos todavía</p>
-      </div>
-    </div>
-    <button id="actualizar" type="button" class="btn-icono" title="Actualizar" aria-label="Actualizar precios">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>
-    </button>
-  </header>
-
-  <nav class="pestanas" role="tablist" aria-label="Secciones">
-    <button type="button" role="tab" data-tab="precios" aria-selected="true">Precios</button>
-    <button type="button" role="tab" data-tab="buscar" aria-selected="false">Buscar</button>
-    <button type="button" role="tab" data-tab="ajustes" aria-selected="false">Ajustes</button>
-  </nav>
-
-  <main class="contenido">
-    <!-- PRECIOS -->
-    <section id="panel-precios" class="panel">
-      <div id="banner-demo" class="banner" hidden>Datos de ejemplo. No son precios reales.</div>
-
-      <div id="resumen" class="resumen" hidden>
-        <div><strong id="n-total">0</strong><span>seguidos</span></div>
-        <div class="resumen-ok"><strong id="n-objetivo">0</strong><span>en tu objetivo</span></div>
-      </div>
-
-      <div id="aviso-precios" class="aviso" role="status" hidden></div>
-
-      <h2 class="subtitulo">Tus productos</h2>
-      <ul id="skeleton" class="lista" hidden aria-hidden="true">
-        <li class="skel"></li><li class="skel"></li>
-      </ul>
-      <ul id="seguidos" class="lista"></ul>
-      <p id="seguidos-vacio" class="ayuda">Aún no sigues productos. Pega un enlace en la pestaña Buscar.</p>
-
-      <h2 class="subtitulo">Lista publicada</h2>
-      <p id="estado-publicados" class="ayuda" hidden></p>
-      <ul id="publicados" class="lista"></ul>
-      <p id="publicados-vacio" class="ayuda" hidden>La lista publicada no tiene productos por ahora.</p>
-
-      <ul id="demo" class="lista" hidden></ul>
-    </section>
-
-    <!-- BUSCAR -->
-    <section id="panel-buscar" class="panel" hidden>
-      <form id="form-buscar" class="formulario">
-        <label class="campo-etiqueta" for="q">Buscar por nombre</label>
-        <div class="fila-entrada">
-          <input id="q" class="campo" type="search" maxlength="120" placeholder="Ej. Sony WH-1000XM5" required autocomplete="off">
-          <button class="btn" type="submit" id="buscar-btn">Buscar</button>
+  <div class="app">
+    <header class="cabecera">
+      <div class="marca">
+        <img src="icon.png" width="24" height="24" alt="">
+        <div class="marca-texto">
+          <h1>PricePulse</h1>
+          <p id="actualizado" class="meta">Sin datos todavía</p>
         </div>
-      </form>
-      <ul id="fuentes" class="fuentes"></ul>
-      <div id="aviso-buscar" class="aviso" role="status" hidden></div>
-      <ul id="resultados" class="lista"></ul>
-
-      <h2 class="subtitulo">Seguir un producto</h2>
-      <form id="form-enlace" class="formulario">
-        <label class="campo-etiqueta" for="enlace">Enlace del producto</label>
-        <input id="enlace" class="campo" type="url" placeholder="https://tienda.com/producto" required autocomplete="off" spellcheck="false">
-        <label class="campo-etiqueta" for="objetivo-enlace">Precio objetivo (opcional)</label>
-        <input id="objetivo-enlace" class="campo" type="number" min="0" step="any" placeholder="Ej. 5500">
-        <button class="btn" type="submit">Seguir este enlace</button>
-      </form>
-      <div class="acciones-dobles">
-        <button id="usar-pestana" class="btn btn-secundario" type="button">Usar la pestaña actual</button>
-        <button id="elegir-btn" class="btn btn-secundario" type="button">Elegir precio con un clic</button>
       </div>
-      <div id="aviso-enlace" class="aviso" role="status" hidden></div>
-      <p class="ayuda">Para leer una tienda, la extensión pedirá permiso solo para ese sitio.</p>
-    </section>
-
-    <!-- AJUSTES -->
-    <section id="panel-ajustes" class="panel" hidden>
-      <h2 class="subtitulo">Tema</h2>
-      <div class="opciones" role="radiogroup" aria-label="Tema">
-        <label class="opcion"><input type="radio" name="tema" value="sistema"><span>Sistema</span></label>
-        <label class="opcion"><input type="radio" name="tema" value="claro"><span>Claro</span></label>
-        <label class="opcion"><input type="radio" name="tema" value="oscuro"><span>Oscuro</span></label>
+      <div class="acciones-cabecera">
+        <button id="tema" class="icono" type="button" title="Cambiar tema" aria-label="Cambiar tema">
+          <svg class="ic-luna" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+          <svg class="ic-sol" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+        <button id="actualizar" class="icono" type="button" title="Actualizar precios" aria-label="Actualizar precios">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>
+        </button>
       </div>
+    </header>
 
-      <h2 class="subtitulo">Datos de ejemplo</h2>
-      <label class="interruptor">
-        <input id="mostrar-demo" type="checkbox">
-        <span>Mostrar ejemplos cuando no hay productos (no son precios reales)</span>
-      </label>
+    <nav class="pestanas" role="tablist" aria-label="Secciones">
+      <button type="button" role="tab" data-tab="precios" aria-selected="true">Precios</button>
+      <button type="button" role="tab" data-tab="agregar" aria-selected="false">Agregar</button>
+      <button type="button" role="tab" data-tab="ajustes" aria-selected="false">Ajustes</button>
+      <span id="indicador" class="indicador" aria-hidden="true"></span>
+    </nav>
 
-      <h2 class="subtitulo">Privacidad</h2>
-      <p class="ayuda">Los productos y ajustes se guardan solo en este navegador. No hay cuentas ni datos personales.</p>
-      <button id="borrar" class="btn btn-secundario" type="button">Borrar productos seguidos</button>
-      <div id="aviso-ajustes" class="aviso" role="status" hidden></div>
-    </section>
-  </main>
+    <main class="contenido">
+      <!-- PRECIOS -->
+      <section id="panel-precios" class="panel">
+        <div id="banner-demo" class="banner" hidden>Datos de ejemplo. No son precios reales.</div>
 
-  <footer class="pie">Confirma el precio en la tienda antes de pagar.</footer>
+        <div id="kpis" class="kpis" hidden>
+          <div class="kpi"><span id="k-vigilados" class="kpi-n">0</span><span class="kpi-l">Vigilados</span></div>
+          <div class="kpi"><span id="k-oferta" class="kpi-n ok">0</span><span class="kpi-l">En oferta</span></div>
+          <div class="kpi"><span id="k-minimo" class="kpi-n dorado">0</span><span class="kpi-l">Mínimo histórico</span></div>
+        </div>
+
+        <div id="filtros" class="filtros" role="group" aria-label="Filtrar por etiqueta" hidden></div>
+
+        <div id="aviso-precios" class="aviso" role="status" hidden></div>
+
+        <ul id="skeleton" class="lista" hidden aria-hidden="true">
+          <li class="skel"></li><li class="skel"></li>
+        </ul>
+
+        <h2 class="seccion">Tus productos</h2>
+        <ul id="seguidos" class="lista"></ul>
+        <div id="seguidos-vacio" class="vacio" hidden>
+          <p class="vacio-titulo">Aún no sigues productos</p>
+          <p class="vacio-texto">Pega el enlace de cualquier tienda, o captura el precio directamente en la página.</p>
+          <button class="btn btn-primario" type="button" data-ir="agregar">Agregar un producto</button>
+        </div>
+
+        <h2 class="seccion">Lista publicada</h2>
+        <p id="estado-publicados" class="aviso" role="status" hidden></p>
+        <ul id="publicados" class="lista"></ul>
+        <p id="publicados-vacio" class="vacio-texto" hidden>La lista publicada no tiene productos por ahora.</p>
+
+        <ul id="demo" class="lista" hidden></ul>
+      </section>
+
+      <!-- AGREGAR -->
+      <section id="panel-agregar" class="panel" hidden>
+        <form id="form-buscar" class="formulario">
+          <label class="etiqueta-campo" for="q">Buscar por nombre</label>
+          <div class="fila-entrada">
+            <input id="q" class="campo" type="search" maxlength="120" placeholder="Ej. Sony WH-1000XM5" required autocomplete="off">
+            <button id="buscar-btn" class="btn btn-primario" type="submit">Buscar</button>
+          </div>
+        </form>
+        <ul id="fuentes" class="fuentes"></ul>
+        <div id="aviso-buscar" class="aviso" role="status" hidden></div>
+        <ul id="resultados" class="lista"></ul>
+
+        <h2 class="seccion">Seguir un producto</h2>
+        <form id="form-enlace" class="formulario">
+          <label class="etiqueta-campo" for="enlace">Enlace del producto</label>
+          <input id="enlace" class="campo" type="url" placeholder="https://tienda.com/producto" required autocomplete="off" spellcheck="false">
+          <div class="dos-columnas">
+            <div>
+              <label class="etiqueta-campo" for="objetivo-enlace">Precio objetivo</label>
+              <input id="objetivo-enlace" class="campo" type="number" min="0" step="any" placeholder="Ej. 5500">
+            </div>
+            <div>
+              <label class="etiqueta-campo" for="etiquetas-enlace">Etiquetas</label>
+              <input id="etiquetas-enlace" class="campo" type="text" maxlength="120" placeholder="#audio #oferta" autocomplete="off">
+            </div>
+          </div>
+          <button class="btn btn-primario" type="submit">Seguir este enlace</button>
+        </form>
+        <div class="acciones-dobles">
+          <button id="usar-pestana" class="btn btn-secundario" type="button">Usar pestaña actual</button>
+          <button id="capturar-btn" class="btn btn-secundario" type="button">Capturar precio en la página</button>
+        </div>
+        <div id="aviso-enlace" class="aviso" role="status" hidden></div>
+        <p class="ayuda">Chrome pedirá permiso solo para la tienda que sigas. Al capturar, haz clic en el precio de la página.</p>
+      </section>
+
+      <!-- AJUSTES -->
+      <section id="panel-ajustes" class="panel" hidden>
+        <h2 class="seccion">Tema</h2>
+        <div class="segmentado" role="radiogroup" aria-label="Tema">
+          <label><input type="radio" name="tema" value="oscuro"><span>Oscuro</span></label>
+          <label><input type="radio" name="tema" value="claro"><span>Claro</span></label>
+          <label><input type="radio" name="tema" value="sistema"><span>Sistema</span></label>
+        </div>
+
+        <h2 class="seccion">Ejemplos</h2>
+        <label class="interruptor">
+          <input id="mostrar-demo" type="checkbox">
+          <span>Mostrar ejemplos cuando no hay productos (no son precios reales)</span>
+        </label>
+
+        <h2 class="seccion">Datos</h2>
+        <p class="ayuda">Tus productos y ajustes se guardan solo en este navegador. No hay cuentas ni datos personales.</p>
+        <button id="borrar" class="btn btn-secundario" type="button">Borrar productos seguidos</button>
+        <div id="aviso-ajustes" class="aviso" role="status" hidden></div>
+      </section>
+    </main>
+
+    <footer class="pie">Confirma el precio en la tienda antes de pagar.</footer>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>
