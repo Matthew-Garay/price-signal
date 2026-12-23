@@ -1,6 +1,6 @@
 {
-  "actualizado_utc": "2026-12-23T21:29:16Z",
-  "actualizado_mexico": "2026-12-23 15:29:16 CST",
+  "actualizado_utc": "2026-12-23T23:08:55Z",
+  "actualizado_mexico": "2026-12-23 17:08:55 CST",
   "moneda": "MXN",
   "productos": [
     {
@@ -11,23 +11,37 @@
         "audio",
         "sony"
       ],
+      "alertas": [
+        "objetivo",
+        "minimo",
+        "bajada"
+      ],
       "fuentes": {
         "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)"
       },
-      "mejor_precio": 4699.0,
-      "tienda": "Amazon",
-      "titulo": "Sony WH-1000XM5 Audífonos inalámbricos con Cancelación de Ruido, Negro (Versión Nacional)",
-      "url": "https://www.amazon.com.mx/dp/B0CFSD4TSQ",
-      "en_oferta": true,
+      "mejor_precio": null,
+      "tienda": null,
+      "mejor_tienda": null,
+      "top_3_tiendas": [],
+      "titulo": null,
+      "url": null,
+      "en_oferta": false,
       "vigente": false,
+      "sin_stock": false,
+      "error": false,
+      "imagen": null,
+      "imagen_cambio": false,
       "estadisticas": {
         "estado": "sin_precio",
-        "minimo": null,
-        "maximo": null,
+        "actual": null,
+        "minimo_historico": null,
+        "maximo_historico": null,
         "promedio": null,
-        "cambio_pct": null,
-        "ahorro_objetivo_pct": null,
-        "revisiones": 0
+        "delta_anterior_pct": null,
+        "ahorro_vs_objetivo": null,
+        "tendencia": null,
+        "revisiones": 0,
+        "rango_24h": null
       },
       "serie": []
     },
@@ -39,23 +53,36 @@
         "gaming",
         "nintendo"
       ],
+      "alertas": [
+        "objetivo",
+        "minimo"
+      ],
       "fuentes": {
         "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)"
       },
-      "mejor_precio": 11544.0,
-      "tienda": "Amazon",
-      "titulo": "Nintendo Switch 2 Consola Nacional + Amiibo Mario and Luma Super Mario Galaxy",
-      "url": "https://www.amazon.com.mx/dp/B0HRDR6TLG",
+      "mejor_precio": null,
+      "tienda": null,
+      "mejor_tienda": null,
+      "top_3_tiendas": [],
+      "titulo": null,
+      "url": null,
       "en_oferta": false,
       "vigente": false,
+      "sin_stock": false,
+      "error": false,
+      "imagen": null,
+      "imagen_cambio": false,
       "estadisticas": {
         "estado": "sin_precio",
-        "minimo": null,
-        "maximo": null,
+        "actual": null,
+        "minimo_historico": null,
+        "maximo_historico": null,
         "promedio": null,
-        "cambio_pct": null,
-        "ahorro_objetivo_pct": null,
-        "revisiones": 0
+        "delta_anterior_pct": null,
+        "ahorro_vs_objetivo": null,
+        "tendencia": null,
+        "revisiones": 0,
+        "rango_24h": null
       },
       "serie": []
     },
@@ -66,23 +93,38 @@
       "tags": [
         "lectura"
       ],
+      "alertas": [
+        "objetivo",
+        "minimo",
+        "disponibilidad",
+        "imagen"
+      ],
       "fuentes": {
         "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)"
       },
-      "mejor_precio": 3599.0,
-      "tienda": "Amazon",
-      "titulo": "Amazon Kindle Paperwhite 16GB (modelo 2024): Pantalla de 7″ sin reflejos y una batería de semanas de duración. Color Negro",
-      "url": "https://www.amazon.com.mx/dp/B0CFPL6CFY",
+      "mejor_precio": null,
+      "tienda": null,
+      "mejor_tienda": null,
+      "top_3_tiendas": [],
+      "titulo": null,
+      "url": null,
       "en_oferta": false,
       "vigente": false,
+      "sin_stock": false,
+      "error": false,
+      "imagen": null,
+      "imagen_cambio": false,
       "estadisticas": {
         "estado": "sin_precio",
-        "minimo": null,
-        "maximo": null,
+        "actual": null,
+        "minimo_historico": null,
+        "maximo_historico": null,
         "promedio": null,
-        "cambio_pct": null,
-        "ahorro_objetivo_pct": null,
-        "revisiones": 0
+        "delta_anterior_pct": null,
+        "ahorro_vs_objetivo": null,
+        "tendencia": null,
+        "revisiones": 0,
+        "rango_24h": null
       },
       "serie": []
     }
