@@ -1,6 +1,6 @@
 {
-  "actualizado_utc": "2026-12-23T23:08:55Z",
-  "actualizado_mexico": "2026-12-23 17:08:55 CST",
+  "actualizado_utc": "2026-12-24T01:04:24Z",
+  "actualizado_mexico": "2026-12-23 19:04:24 CST",
   "moneda": "MXN",
   "productos": [
     {
@@ -16,9 +16,7 @@
         "minimo",
         "bajada"
       ],
-      "fuentes": {
-        "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)"
-      },
+      "fuentes": {},
       "mejor_precio": null,
       "tienda": null,
       "mejor_tienda": null,
@@ -57,9 +55,7 @@
         "objetivo",
         "minimo"
       ],
-      "fuentes": {
-        "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)"
-      },
+      "fuentes": {},
       "mejor_precio": null,
       "tienda": null,
       "mejor_tienda": null,
@@ -99,9 +95,7 @@
         "disponibilidad",
         "imagen"
       ],
-      "fuentes": {
-        "Mercado Libre": "bloqueado: la API respondió 403 (configura ML_CLIENT_ID y ML_CLIENT_SECRET)"
-      },
+      "fuentes": {},
       "mejor_precio": null,
       "tienda": null,
       "mejor_tienda": null,
