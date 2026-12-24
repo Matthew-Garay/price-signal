@@ -12,9 +12,9 @@
 - **Lectura de páginas:** para los productos que sigues, la extensión abre la página de la tienda en una pestaña en segundo plano, lee el precio y cierra la pestaña. Se usa tu propia sesión del navegador para ver la página como la ves tú. No enviamos nada de esa lectura a terceros.
 - **Captura de precio:** solo cuando pulsas "Capturar precio en la página", la extensión lee el elemento en el que haces clic en esa página. Al elegir el precio se guarda también una vista previa pequeña (imagen JPEG) de esa zona de la página, solo en tu navegador, para reconocer el producto. Chrome la genera con la pestaña visible; si no puede, el producto se guarda sin vista previa.
 - **Ofertas sin leer:** para mostrar el número en el ícono, la extensión guarda en tu navegador el precio de cada oferta que ya abriste.
-- **Búsqueda por nombre:** consulta la API pública de Mercado Libre. Tu búsqueda se envía a Mercado Libre, según su propia política de privacidad.
 - **Avisos (opcionales):** el proyecto puede enviar avisos de ofertas por Telegram o a un webhook configurado por su administrador. Esos avisos contienen nombres y precios de productos, no datos tuyos.
 - **Exportar CSV:** genera un archivo en tu computadora con tus productos y precios. La extensión no lo envía a ningún lugar.
+- **Respaldo:** "Guardar respaldo" crea un archivo JSON con tus productos seguidos (enlaces, precios, historial y vista previa) en tu computadora. "Cargar respaldo" lee un archivo que tú eliges desde tu computadora. La extensión no envía estos archivos a ningún lugar.
 
 ## Permisos
 
@@ -22,7 +22,7 @@
 - **Almacenamiento y alarmas:** guardar tus productos y revisarlos con la frecuencia que elijas en Ajustes (de cada hora a cada 5 días, o solo cuando lo pidas) mientras Chrome está abierto.
 - **Notificaciones:** puedes apagar los avisos de Chrome en Ajustes. Los avisos de Telegram o webhook, si existen, no dependen de ese interruptor.
 - **Pestaña activa y scripting:** solo cuando pulsas "Capturar precio en la página" o "Usar pestaña actual", para leer el precio que señalas.
-- **raw.githubusercontent.com y api.mercadolibre.com:** descargar la lista publicada, el historial y la búsqueda.
+- **raw.githubusercontent.com:** descargar la lista publicada y el historial.
 - **Acceso a sitios de tiendas (opcional):** Chrome te pide permiso para cada tienda cuando sigues un producto o capturas un precio de ella. Sin ese permiso la extensión no lee esa página.
 
 Puedes borrar todo desde Ajustes > Borrar productos seguidos, o desde los datos de la extensión en `chrome://extensions`.

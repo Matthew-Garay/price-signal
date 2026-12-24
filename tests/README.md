@@ -44,6 +44,7 @@ y sale con código 1 si algo falla.
 | `test_bot_eventos.py` | Qué avisos se envían en una secuencia (sin repetir avisos sin cambios, un solo aviso agrupado, aviso de agotado) | Python + Chromium |
 | `test_extension_popup.py` | Publicados y seguidos, búsqueda sin acentos, orden, marcado de leídos, insignia, exportación CSV, errores de JavaScript | Chromium con la extensión |
 | `test_extension_graficas.py` | Novedades, gráfica con rangos de 30 días / 90 días / 1 año / todo, filtros de estado, «Revisar», reordenado, ajustes, reinicio de historiales | Chromium con la extensión |
+| `test_extension_respaldo.py` | Guardar y cargar respaldo JSON, duplicados, archivos inválidos, límite de 15 productos, y que la búsqueda de Mercado Libre ya no existe | Chromium con la extensión |
 | `test_extension_multi_seleccion.py` | Elegir dos precios de una misma página con el selector visual, no duplicar, Esc muestra el resumen y luego cierra | Chromium con la extensión |
 
 Archivos de apoyo: `comun.py` (ayudas compartidas), `ejecutar_todo.py` (ejecuta todo) y
