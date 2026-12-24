@@ -29,6 +29,13 @@ Una sola prueba:
 python tests/test_bot_alertas.py
 ```
 
+Pruebas unitarias del parser y de las métricas de la extensión v3 (`extension-v3/`), con Node 18 o superior.
+No las ejecuta `ejecutar_todo.py`:
+
+```
+node --test tests/test_parser_metrics.mjs
+```
+
 Cada archivo termina con `TODAS OK (n comprobaciones)` o lista las comprobaciones que fallaron,
 y sale con código 1 si algo falla.
 

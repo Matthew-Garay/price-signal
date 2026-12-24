@@ -1,0 +1,66 @@
+# Textos para la ficha de la Chrome Web Store: Price Signal 3.0.0
+
+Written for: revisores de la Chrome Web Store y usuarios que buscan la extensión.
+
+## Nombre
+
+Price Signal: Price Tracker & Alerts
+
+## Descripción corta (máximo 132 caracteres)
+
+Sigue precios de productos, revisa su historial y recibe un aviso cuando bajan a tu precio objetivo.
+
+## Descripción larga
+
+Price Signal te ayuda a comprar en el momento justo. Añade los productos que te interesan con su enlace, y la extensión revisa su precio con la frecuencia que elijas. Verás el precio actual, el historial en una gráfica, el mínimo y el promedio de los últimos 30 días, y cuánto cuesta en total con envío e impuestos.
+
+**Qué puedes hacer**
+
+- Añadir un producto pegando su enlace, o capturando el precio directamente en la página de la tienda.
+- Definir un precio objetivo y recibir un aviso cuando el producto lo alcanza.
+- Recibir avisos cuando un producto llega a un mínimo histórico, baja más de tu umbral o cambia su disponibilidad.
+- Seguir el mismo producto en varias tiendas y comparar sus precios.
+- Ordenar, filtrar y etiquetar tu lista.
+- Exportar tus productos a CSV o guardar un respaldo en tu computadora.
+
+**Tus datos**
+
+Tus productos, su historial y tus ajustes se guardan solo en tu navegador. No hay cuentas ni analítica, y la extensión no envía tus datos a ningún servidor propio. Los detalles están en la política de privacidad.
+
+**Qué no hace**
+
+No compra nada por ti y no cambia precios. Respeta el archivo robots.txt de cada tienda, y si una tienda muestra un captcha, el producto queda marcado como bloqueado en lugar de forzar la lectura.
+
+## URL de la política de privacidad
+
+https://github.com/Matthew-Garay/price-signal/blob/main/PRIVACIDAD.md
+
+## Justificación de cada permiso
+
+### storage
+
+Guarda en tu navegador los productos que sigues, su historial de precios, tus precios objetivo y tus ajustes. Sin este permiso la extensión no podría recordar tu lista entre sesiones. Los datos no salen de tu navegador. Los ajustes (no tus productos) pueden sincronizarse con tu cuenta de Chrome si tienes activada la sincronización de Chrome.
+
+### alarms
+
+Programa la revisión de cada producto según la frecuencia que elijas en Ajustes: desde una hora hasta cada cinco días, o solo cuando la pidas tú con "Revisar ahora". Las alarmas funcionan mientras Chrome está abierto. Sin este permiso, la extensión no podría revisar los precios por su cuenta.
+
+### notifications
+
+Muestra un aviso de Chrome cuando un producto alcanza tu precio objetivo, llega a su mínimo histórico, baja más que el umbral que elegiste, cambia su disponibilidad o cambia su imagen. Puedes desactivar los avisos desde la configuración de Chrome. La extensión no usa este permiso para ningún otro fin.
+
+### activeTab
+
+Solo cuando pulsas "Capturar precio en la página" o "Usar pestaña actual", obtiene acceso a la pestaña que tienes abierta en ese momento, para leer el elemento que señalas. No da acceso a tus otras pestañas ni se usa en segundo plano.
+
+### scripting
+
+Inserta el lector de precios en la pestaña que tú eliges al capturar un precio, y lo ejecuta en la página de un producto que sigues cuando la lectura directa no basta. El código que se ejecuta viene incluido dentro de la extensión; no se descarga código remoto.
+
+### offscreen
+
+Crea un documento oculto de la extensión para leer el HTML de una página con DOMParser, sin abrir ninguna ventana. Ese documento se cierra al terminar cada lectura.
+
+### Acceso a sitios de tiendas (permiso opcional, https://*/*)
+
+Chrome te pide permiso para cada sitio que la extensión necesita: la tienda de un producto que sigues, o el sitio de un webhook si lo configuras. La extensión no pide acceso a todos los sitios a la vez. Sin el permiso de un sitio, la extensión no se conecta a él.
