@@ -1,11 +1,17 @@
 """Price Signal: vigila precios y guarda su historial.
 
-Fuentes por producto:
-- Mercado Libre México, con la API pública de búsqueda (filtrada por keywords y precio mínimo).
-- URLs exactas que tú elijas (urls_personalizadas): primero se intenta el JSON-LD (offers.price);
-  si no existe, se abre la página con Playwright y se lee el selector CSS ignorando precios tachados.
+Fuentes por producto: solo las URLs exactas que tú elijas (urls_personalizadas). No usa API keys.
+Para cada URL, en orden:
+1. JSON-LD (Schema.org Product, offers.price y availability).
+2. Etiquetas OpenGraph / meta (product:price:amount).
+3. Selector CSS guardado (selector_css), ignorando precios tachados, con Playwright.
+4. Sin selector: primer precio visible entre selectores comunes de tienda, con Playwright. Es una
+   aproximación: si una tienda muestra varios precios, conviene guardar selector_css.
+Antes de leer una página se consulta su robots.txt; si no permite el acceso, la fuente queda como bloqueada.
 
-Amazon no se consulta: sus términos de uso no permiten el raspado automático.
+No se consultan búsquedas por texto de Mercado Libre ni de Amazon: la búsqueda de Mercado Libre pide
+verificación (captcha) y sus términos no permiten la extracción automatizada. Amazon tampoco se consulta
+por el mismo motivo.
 
 Salidas:
 - precios.json: foto actual de cada producto, con estadísticas (lo que muestra la extensión).
@@ -31,6 +37,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from urllib import robotparser
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -43,17 +50,15 @@ ARCHIVO_PRODUCTOS = RAIZ / "productos.json"
 ARCHIVO_PRECIOS = RAIZ / "precios.json"
 ARCHIVO_HISTORIAL = RAIZ / "historial.json"
 
-ML_BUSQUEDA = "https://api.mercadolibre.com/sites/MLM/search"
-ML_TOKEN = "https://api.mercadolibre.com/oauth/token"
-TELEGRAM = "https://api.telegram.org/bot{token}/sendMessage"
+TELEGRAM = "https://api.telegram.org/bot{token}/sendMessage"  # aviso opcional; no es una fuente de precios
 USER_AGENT = "Mozilla/5.0 (compatible; PriceSignal/2.5)"
+AGENTE_ROBOTS = "PriceSignal"  # nombre que busca el robots.txt del sitio
 UMBRAL_CAIDA_ANOMALA = 0.5   # una lectura por debajo de la mitad de la anterior se marca para revisar
 TOLERANCIA_CONFIRMACION = 0.1  # si la siguiente lectura queda a ±10 % de la sospechosa, se confirma
 
 TIMEOUT_HTTP_S = 20
 TIMEOUT_PAGINA_MS = 30_000
 TIMEOUT_SELECTOR_MS = 15_000
-MAX_RESULTADOS = 50
 MAX_REGISTROS = 400        # registros de historial por producto
 SERIE_SPARKLINE = 30       # puntos que se envían a la extensión para la mini gráfica
 ESTADOS_OFERTA = ("en_oferta", "minimo_historico")
@@ -71,6 +76,13 @@ TEXTO_EVENTO = {
     "disponibilidad": "cambió su disponibilidad",
     "imagen": "cambió la imagen del producto",
 }
+
+# Sin selector_css, el primer precio visible entre estos (aproximación; conviene guardar selector_css).
+SELECTORES_PRECIO_COMUNES = (
+    '[itemprop="price"]',
+    '[data-price]',
+    '[class*="price" i]:not([class*="old" i]):not([class*="before" i]):not([class*="ship" i]):not([class*="envio" i])',
+)
 
 # Títulos que no son producto nuevo. Se descartan salvo que las keywords los pidan.
 NO_NUEVO = ("reacondicionado", "reacondicionada", "renewed", "refurbished", "usado", "usada",
@@ -144,7 +156,9 @@ def parse_precio(valor) -> float | None:
         return None
     if isinstance(valor, (int, float)):
         return float(valor) if valor > 0 else None
-    encontrado = re.search(r"\d(?:[\d.,]*\d)?", str(valor or ""))
+    # Espacios de miles ("4 699", "4\u00a0699"): se quitan solo si van entre dígitos de tres cifras.
+    texto = re.sub(r"(?<=\d)[\s\u00a0\u202f]+(?=\d{3}(?!\d))", "", str(valor or ""))
+    encontrado = re.search(r"\d(?:[\d.,]*\d)?", texto)
     if not encontrado:
         return None
     s = encontrado.group(0)
@@ -214,8 +228,10 @@ def cargar_productos() -> list[dict]:
         if not isinstance(urls, list):
             sys.exit(f"Producto {p['id']}: 'urls_personalizadas' debe ser una lista.")
         for u in urls:
-            if not isinstance(u, dict) or not all(isinstance(u.get(c), str) and u[c].strip() for c in ("tienda", "url", "selector_css")):
-                sys.exit(f"Producto {p['id']}: cada URL necesita 'tienda', 'url' y 'selector_css'.")
+            if not isinstance(u, dict) or not all(isinstance(u.get(c), str) and u[c].strip() for c in ("tienda", "url")):
+                sys.exit(f"Producto {p['id']}: cada URL necesita 'tienda' y 'url'.")
+            if "selector_css" in u and (not isinstance(u["selector_css"], str) or not u["selector_css"].strip()):
+                sys.exit(f"Producto {p['id']}: 'selector_css' debe ser un texto no vacío, o quitarse.")
             if not u["url"].startswith(("https://", "http://")):
                 sys.exit(f"Producto {p['id']}: la URL '{u['url']}' debe empezar con https://.")
         p["urls_personalizadas"] = urls
@@ -265,7 +281,7 @@ def guardar_historial(historial: dict, momento: datetime) -> None:
     ARCHIVO_HISTORIAL.write_text(json.dumps(historial, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-# ---------- Mercado Libre (API oficial) ----------
+# ---------- Red ----------
 
 def http_json(url: str, *, datos: bytes | None = None, cabeceras: dict | None = None) -> dict:
     peticion = urllib.request.Request(
@@ -275,22 +291,6 @@ def http_json(url: str, *, datos: bytes | None = None, cabeceras: dict | None = 
     )
     with urllib.request.urlopen(peticion, timeout=TIMEOUT_HTTP_S) as respuesta:
         return json.load(respuesta)
-
-
-def token_mercadolibre() -> str | None:
-    """Token de aplicación si existen ML_CLIENT_ID y ML_CLIENT_SECRET (secrets del repo)."""
-    cliente, secreto = os.environ.get("ML_CLIENT_ID"), os.environ.get("ML_CLIENT_SECRET")
-    if not (cliente and secreto):
-        return None
-    cuerpo = urllib.parse.urlencode(
-        {"grant_type": "client_credentials", "client_id": cliente, "client_secret": secreto}
-    ).encode()
-    try:
-        respuesta = http_json(ML_TOKEN, datos=cuerpo, cabeceras={"Content-Type": "application/x-www-form-urlencoded"})
-        return respuesta.get("access_token") or None
-    except (OSError, ValueError) as error:
-        print(f"[Mercado Libre] no se obtuvo el token: {primera_linea(error)}")
-        return None
 
 
 def cumple_filtro(titulo: str, precio: float | None, producto: dict) -> bool:
@@ -313,35 +313,6 @@ def cumple_filtro(titulo: str, precio: float | None, producto: dict) -> bool:
             continue
         return False
     return True
-
-
-def buscar_mercadolibre(producto: dict, token: str | None) -> tuple[list[dict], str]:
-    url = ML_BUSQUEDA + "?" + urllib.parse.urlencode({"q": producto["nombre"], "limit": MAX_RESULTADOS})
-    cabeceras = {"Authorization": f"Bearer {token}"} if token else None
-    try:
-        datos = http_json(url, cabeceras=cabeceras)
-    except urllib.error.HTTPError as error:
-        if error.code in (401, 403):
-            ayuda = "" if token else " (configura ML_CLIENT_ID y ML_CLIENT_SECRET)"
-            return [], f"bloqueado: la API respondió {error.code}{ayuda}"
-        return [], f"error: la API respondió {error.code}"
-    except (OSError, ValueError) as error:
-        return [], f"error de red: {primera_linea(error)}"
-
-    candidatos = []
-    for item in datos.get("results", []) if isinstance(datos, dict) else []:
-        if not isinstance(item, dict) or item.get("currency_id") != "MXN":
-            continue
-        precio = item.get("price")
-        titulo = item.get("title") or ""
-        enlace = item.get("permalink") or ""
-        if not isinstance(precio, (int, float)) or not enlace.startswith("https://"):
-            continue
-        if cumple_filtro(titulo, float(precio), producto):
-            cantidad = item.get("available_quantity")
-            disponible = cantidad > 0 if isinstance(cantidad, (int, float)) and not isinstance(cantidad, bool) else None
-            candidatos.append({"precio": float(precio), "titulo": titulo, "url": enlace, "tienda": "Mercado Libre", "disponible": disponible})
-    return candidatos, f"ok: {len(candidatos)} coincidencias"
 
 
 # ---------- URLs personalizadas ----------
@@ -414,11 +385,60 @@ def precio_jsonld(html: str) -> tuple[float | None, str]:
     return (datos["precio"], datos["nombre"]) if datos else (None, "")
 
 
-async def leer_con_navegador(pagina, url: str, selector: str) -> float | None:
-    await pagina.goto(url, wait_until="domcontentloaded", timeout=TIMEOUT_PAGINA_MS)
+def datos_meta(html: str) -> dict | None:
+    """Precio desde etiquetas meta OpenGraph (og:price:amount) o product:price:amount."""
+    precio, moneda = None, ""
+    for etiqueta in re.findall(r"<meta\b[^>]*>", html, re.I):
+        nombre = re.search(r'(?:property|itemprop|name)\s*=\s*["\']([^"\']+)["\']', etiqueta, re.I)
+        valor = re.search(r'content\s*=\s*["\']([^"\']*)["\']', etiqueta, re.I)
+        if not (nombre and valor):
+            continue
+        clave = nombre.group(1).lower()
+        if clave in ("product:price:amount", "og:price:amount") and precio is None:
+            precio = parse_precio(valor.group(1))
+        elif clave in ("product:price:currency", "og:price:currency"):
+            moneda = valor.group(1).strip().upper()
+    if precio is None:
+        return None
+    return {"precio": precio, "nombre": "", "moneda": moneda, "disponible": None, "imagen": ""}
+
+
+# robots.txt: se consulta una vez por sitio y por ejecución. Sin archivo (404) todo está permitido;
+# si el sitio lo niega (403, 5xx) o no responde, no se lee nada de ese sitio.
+_robots_por_origen: dict[str, robotparser.RobotFileParser] = {}
+
+
+def _leer_robots(origen: str) -> robotparser.RobotFileParser:
+    analizador = robotparser.RobotFileParser()
+    try:
+        peticion = urllib.request.Request(origen + "/robots.txt", headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(peticion, timeout=TIMEOUT_HTTP_S) as respuesta:
+            analizador.parse(respuesta.read(500_000).decode("utf-8", errors="replace").splitlines())
+    except urllib.error.HTTPError as error:
+        analizador.parse([] if error.code in (404, 410) else ["User-agent: *", "Disallow: /"])
+    except (OSError, ValueError):
+        analizador.parse(["User-agent: *", "Disallow: /"])
+    return analizador
+
+
+async def robots_permite(url: str) -> bool:
+    partes = urllib.parse.urlsplit(url)
+    origen = f"{partes.scheme}://{partes.netloc}"
+    if origen not in _robots_por_origen:
+        _robots_por_origen[origen] = await asyncio.to_thread(_leer_robots, origen)
+    return _robots_por_origen[origen].can_fetch(AGENTE_ROBOTS, url)
+
+
+async def _verificar_pagina(pagina) -> None:
+    """Lanza PermissionError si la tienda muestra una verificación (captcha) en lugar del producto."""
     titulo = (await pagina.title()).lower()
     if "captcha" in titulo or "robot" in titulo:
         raise PermissionError("la página pidió verificación (CAPTCHA)")
+
+
+async def leer_con_navegador(pagina, url: str, selector: str) -> float | None:
+    await pagina.goto(url, wait_until="domcontentloaded", timeout=TIMEOUT_PAGINA_MS)
+    await _verificar_pagina(pagina)
     await pagina.wait_for_selector(selector, state="attached", timeout=TIMEOUT_SELECTOR_MS)
     # El precio puede llenarse con JavaScript después de cargar: se reintenta hasta ver un número.
     limite = asyncio.get_running_loop().time() + TIMEOUT_SELECTOR_MS / 1000
@@ -430,25 +450,52 @@ async def leer_con_navegador(pagina, url: str, selector: str) -> float | None:
         await asyncio.sleep(0.5)
 
 
-async def leer_url(fuente: dict, pagina) -> tuple[list[dict], str]:
-    """Primero JSON-LD (sin navegador). Si no hay, Playwright con el selector CSS."""
+async def leer_precio_comun(pagina, url: str) -> float | None:
+    """Sin selector guardado: primer precio visible entre selectores comunes de tienda, sin tachados."""
+    await pagina.goto(url, wait_until="domcontentloaded", timeout=TIMEOUT_PAGINA_MS)
+    await _verificar_pagina(pagina)
+    for selector in SELECTORES_PRECIO_COMUNES:
+        for elemento in (await pagina.query_selector_all(selector))[:5]:
+            precio = parse_precio(await elemento.evaluate(JS_TEXTO_VIGENTE))
+            if precio is not None:
+                return precio
+    return None
+
+
+async def leer_url(fuente: dict, pagina, producto: dict) -> tuple[list[dict], str]:
+    """Escalera de extracción para una URL que tú elegiste. Devuelve (candidatos, estado) y no lanza errores.
+
+    1. JSON-LD (sin navegador)  2. meta OpenGraph (sin navegador)  3. selector CSS guardado  4. precio común.
+    Si la página declara un título, debe cumplir las palabras clave del producto; si no, no se toma su precio.
+    """
     url, tienda = fuente["url"], fuente["tienda"]
+    if not await robots_permite(url):
+        return [], "bloqueado: robots.txt del sitio no permite leer esta página"
+
+    html = None
     try:
         html = await asyncio.to_thread(leer_html, url)
-        datos = datos_jsonld(html)
-        if datos:
-            if datos["moneda"] and datos["moneda"] != "MXN":
-                return [], f"moneda no soportada: {datos['moneda']} (solo MXN)"
-            candidato = {"precio": datos["precio"], "titulo": datos["nombre"], "url": url, "tienda": tienda,
-                         "disponible": datos["disponible"], "imagen": datos["imagen"]}
-            return [candidato], "ok: JSON-LD" + (" (agotado)" if datos["disponible"] is False else "")
     except (OSError, ValueError) as error:
         print(f"    [{tienda}] lectura directa falló: {primera_linea(error)}")
+    if html is not None:
+        for origen, datos in (("JSON-LD", datos_jsonld(html)), ("meta OpenGraph", datos_meta(html))):
+            if datos is None:
+                continue
+            if datos["moneda"] and datos["moneda"] != "MXN":
+                return [], f"moneda no soportada: {datos['moneda']} (solo MXN)"
+            if datos["nombre"] and not cumple_filtro(datos["nombre"], datos["precio"], producto):
+                return [], "sin coincidencia: el título de la página no tiene las palabras clave del producto"
+            candidato = {"precio": datos["precio"], "titulo": datos["nombre"], "url": url, "tienda": tienda,
+                         "disponible": datos["disponible"], "imagen": datos["imagen"]}
+            return [candidato], f"ok: {origen}" + (" (agotado)" if datos["disponible"] is False else "")
 
     if pagina is None:
         return [], "sin navegador: no se pudo leer la página"
     try:
-        precio = await leer_con_navegador(pagina, url, fuente["selector_css"])
+        if fuente.get("selector_css"):
+            precio, metodo = await leer_con_navegador(pagina, url, fuente["selector_css"]), "selector CSS"
+        else:
+            precio, metodo = await leer_precio_comun(pagina, url), "precio detectado (sin selector)"
     except PermissionError as error:
         return [], f"bloqueado: {error}"
     except PlaywrightTimeout:
@@ -458,8 +505,9 @@ async def leer_url(fuente: dict, pagina) -> tuple[list[dict], str]:
     except Exception as error:  # una tienda rota nunca detiene al resto
         return [], f"error: {primera_linea(error)}"
     if precio is None:
-        return [], "sin precio: el selector no contiene un número"
-    return [{"precio": precio, "titulo": "", "url": url, "tienda": tienda}], "ok: selector CSS"
+        return [], "sin precio: no se encontró un número en la página"
+    candidato = {"precio": precio, "titulo": "", "url": url, "tienda": tienda, "disponible": None, "imagen": ""}
+    return [candidato], f"ok: {metodo}"
 
 
 # ---------- Resultado por producto ----------
@@ -479,11 +527,8 @@ def armar_resultado(producto: dict, fuentes: dict[str, tuple[list[dict], str]], 
     objetivo = producto["precio_objetivo"]
     candidatos = [c for lista, _ in fuentes.values() for c in lista]
     disponibles = [c for c in candidatos if c.get("disponible") is not False]
-    # Un estado que no empieza con "ok" es un fallo de lectura. "ok: 0 coincidencias" no lo es.
-    # Un bloqueo de Mercado Libre (sin credenciales) no cuenta: es una búsqueda, no una página fija,
-    # y si no contara ningún producto agotado podría mostrarse nunca.
-    fallo = any(not estado.startswith("ok") and not (tienda == "Mercado Libre" and estado.startswith("bloqueado"))
-                for tienda, (_, estado) in fuentes.items())
+    # Cualquier estado que no empiece con "ok" (error, bloqueo, robots, captcha) es un fallo de lectura.
+    fallo = any(not estado.startswith("ok") for _, estado in fuentes.values())
     base = {
         "id": producto["id"],
         "nombre": producto["nombre"],
@@ -705,7 +750,6 @@ async def main() -> None:
     productos = cargar_productos()
     anterior = cargar_anterior()
     historial = cargar_historial()
-    token = await asyncio.to_thread(token_mercadolibre)
     momento = ahora_utc()
 
     navegador = None
@@ -717,19 +761,16 @@ async def main() -> None:
             playwright = await async_playwright().start()
             navegador = await playwright.chromium.launch(headless=True)
             pagina = await navegador.new_page(locale="es-MX", user_agent=USER_AGENT)
-        except Exception as error:  # Chromium no instalado: se sigue solo con Mercado Libre
+        except Exception as error:  # Chromium no instalado: las URLs se leen solo con JSON-LD/meta
             error_navegador = primera_linea(error)
             print(f"[Navegador] no se pudo abrir: {error_navegador}")
 
     resultados = []
     try:
         for producto in productos:
-            fuentes = {"Mercado Libre": await asyncio.to_thread(buscar_mercadolibre, producto, token)}
+            fuentes = {}
             for url in producto["urls_personalizadas"]:
-                if pagina is None:
-                    fuentes[url["tienda"]] = ([], f"no disponible: {error_navegador or 'sin navegador'}")
-                else:
-                    fuentes[url["tienda"]] = await leer_url(url, pagina)
+                fuentes[url["tienda"]] = await leer_url(url, pagina, producto)
             resultados.append(armar_resultado(producto, fuentes, anterior.get(producto["id"])))
     finally:
         for cerrar in (navegador.close if navegador else None, playwright.stop if playwright else None):
@@ -798,9 +839,11 @@ async def main() -> None:
         else:
             resumen = "agotado" if resultado["sin_stock"] else "sin precio"
         marca = f" [{stats['estado']}]"
-        vigencia = "" if resultado["vigente"] else " (dato anterior)"
+        vigencia = " (dato anterior)" if precio is not None and not resultado["vigente"] else ""
         alerta = f" · avisos: {', '.join(eventos)}" if eventos else ""
         print(f"- {resultado['nombre']}: {resumen}{vigencia}{marca}{alerta}")
+        if not resultado["fuentes"]:
+            print("    (sin tiendas configuradas en productos.json)")
         for tienda, estado in resultado["fuentes"].items():
             print(f"    {tienda}: {estado}")
 

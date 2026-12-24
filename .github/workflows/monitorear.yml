@@ -47,9 +47,6 @@ jobs:
 
       - name: Revisar precios
         env:
-          # Opcionales: credenciales de una app de developers.mercadolibre.com.mx
-          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
-          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
           # Opcionales: si existen, se envía un aviso a Telegram cuando algo entra en oferta
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

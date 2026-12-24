@@ -79,13 +79,15 @@ P.afirmar(s.datos_jsonld(html)["imagen"] == "https://img.mx/a.jpg", "imagen desd
 html2 = html.replace('["https://img.mx/a.jpg"]', '{"@type":"ImageObject","url":"https://img.mx/b.jpg"}')
 P.afirmar(s.datos_jsonld(html2)["imagen"] == "https://img.mx/b.jpg", "imagen como ImageObject")
 
-# Mercado Libre bloqueado no cuenta como fallo de lectura
-fml = {"Mercado Libre": ([], "bloqueado: la API respondió 403"),
+# Un bloqueo (robots, captcha) cuenta como fallo: no se afirma que esté agotado
+fml = {"Tienda B": ([], "bloqueado: robots.txt del sitio no permite leer esta página"),
        "Tienda A": ([{"precio": 2600.0, "titulo": "K", "url": "https://a.mx/p", "tienda": "Tienda A", "disponible": False}], "ok: JSON-LD (agotado)")}
 rml = s.armar_resultado({"id": "k", "nombre": "K", "precio_objetivo": 2800, "tags": []}, fml, None)
-P.afirmar(rml["sin_stock"] is True and rml["error"] is False, "ML bloqueado no impide reconocer agotado")
-rsolo = s.armar_resultado({"id": "k", "nombre": "K", "precio_objetivo": 2800, "tags": []}, {"Mercado Libre": ([], "bloqueado: 403")}, None)
-P.afirmar(rsolo["error"] is False and rsolo["sin_stock"] is False, "solo ML bloqueado -> sin precio")
+P.afirmar(rml["sin_stock"] is False and rml["error"] is True, "un bloqueo impide afirmar agotado")
+rsolo = s.armar_resultado({"id": "k", "nombre": "K", "precio_objetivo": 2800, "tags": []}, {"Tienda B": ([], "bloqueado: captcha")}, None)
+P.afirmar(rsolo["error"] is True and rsolo["sin_stock"] is False, "un bloqueo sin otras fuentes es error, no sin precio")
+rsin = s.armar_resultado({"id": "k", "nombre": "K", "precio_objetivo": 2800, "tags": []}, {}, None)
+P.afirmar(rsin["error"] is False and rsin["mejor_precio"] is None, "producto sin tiendas configuradas no es error")
 fx = {"Tienda B": ([], "error: la página tardó demasiado"),
       "Tienda A": ([{"precio": 2600.0, "titulo": "K", "url": "https://a.mx/p", "tienda": "Tienda A", "disponible": False}], "ok: JSON-LD (agotado)")}
 rx = s.armar_resultado({"id": "k", "nombre": "K", "precio_objetivo": 2800, "tags": []}, fx, None)

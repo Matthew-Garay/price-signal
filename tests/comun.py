@@ -78,8 +78,7 @@ class Paginas:
 class EntornoBot:
     """Ejecuta scraper.main() en proceso sobre archivos temporales.
 
-    Mercado Libre se reemplaza por una respuesta «bloqueada» para que el resultado no
-    dependa de la red. Los avisos de Telegram se guardan en una lista en vez de enviarse.
+    Los avisos de Telegram y webhook se guardan en una lista en vez de enviarse.
     """
 
     def __init__(self, productos: list[dict]):
@@ -93,8 +92,6 @@ class EntornoBot:
         scraper.ARCHIVO_PRECIOS = self.carpeta / "precios.json"
         scraper.ARCHIVO_HISTORIAL = self.carpeta / "historial.json"
         scraper.ARCHIVO_PRODUCTOS.write_text(json.dumps(productos, ensure_ascii=False), encoding="utf-8")
-        scraper.token_mercadolibre = lambda: None
-        scraper.buscar_mercadolibre = lambda producto, token: ([], "bloqueado: prueba sin Mercado Libre")
         scraper.enviar_webhook = lambda carga: False
         self.telegram = []
         scraper.enviar_telegram = self._guardar_telegram
