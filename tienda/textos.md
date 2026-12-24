@@ -35,6 +35,10 @@ No compra nada por ti y no cambia precios. Respeta el archivo robots.txt de cada
 
 https://github.com/Matthew-Garay/price-signal/blob/main/PRIVACIDAD.md
 
+## Single purpose (formulario del Developer Dashboard)
+
+Price Signal muestra el precio y el historial de los productos que tú eliges seguir en tiendas en línea, y te avisa cuando un producto alcanza tu precio objetivo, llega a un mínimo histórico o baja más que tu umbral. Su único propósito es el seguimiento de precios de esos productos. Los datos se guardan en tu navegador.
+
 ## Justificación de cada permiso
 
 ### storage
