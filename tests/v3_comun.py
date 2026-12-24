@@ -7,10 +7,12 @@ import atexit
 import json
 import shutil
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -75,7 +77,7 @@ class Servidor(BaseHTTPRequestHandler):
         elif ruta == "/picker":
             cuerpo = PICKER
         elif ruta == "/img.jpg":
-            cuerpo, tipo = b"x", "image/jpeg"
+            cuerpo, tipo = imagen_png(96, 96), "image/png"
         else:
             cuerpo, codigo = b"no", 404
         self.send_response(codigo)
@@ -119,8 +121,23 @@ def preparar_extension():
     (EXT / "probador.js").write_text("window.enviar = (m) => chrome.runtime.sendMessage(m);", encoding="utf-8")
 
 
-def iniciar_servidor():
-    servidor = ThreadingHTTPServer(("127.0.0.1", 0), Servidor)
+def imagen_png(ancho, alto):
+    """PNG sin dependencias: degradado azul-violeta para la miniatura de los productos de prueba."""
+    crudo = bytearray()
+    for y in range(alto):
+        crudo.append(0)
+        for x in range(ancho):
+            crudo += bytes((40 + x * 160 // ancho, 60 + y * 120 // alto, 200))
+
+    def trozo(tipo, datos):
+        return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", ancho, alto, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", ihdr) + trozo(b"IDAT", zlib.compress(bytes(crudo))) + trozo(b"IEND", b"")
+
+
+def iniciar_servidor(puerto=0):
+    servidor = ThreadingHTTPServer(("127.0.0.1", puerto), Servidor)
     contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     contexto.load_cert_chain(CERT, KEY)
     servidor.socket = contexto.wrap_socket(servidor.socket, server_side=True)
