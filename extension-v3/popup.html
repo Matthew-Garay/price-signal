@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="oscuro" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=400, initial-scale=1">
+  <title>Price Signal</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="cabecera">
+      <div class="marca">
+        <img src="icon.png" alt="" width="22" height="22">
+        <span data-i18n="marca">Price Signal</span>
+      </div>
+      <div class="acciones-cabecera">
+        <select id="selector-idioma" class="selector-compacto" data-i18n-aria="idioma_label" aria-label="Idioma">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+        </select>
+        <button id="boton-tema" class="boton-icono" type="button" data-i18n-aria="tema_label" aria-label="Cambiar tema">
+          <span aria-hidden="true">◐</span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="pestanas" role="tablist">
+      <span class="indicador" id="indicador" aria-hidden="true"></span>
+      <button class="pestana" role="tab" type="button" data-pestana="watchlist" aria-selected="true" data-i18n="tab_watchlist">Watchlist</button>
+      <button class="pestana" role="tab" type="button" data-pestana="capturar" aria-selected="false" data-i18n="tab_capturar">Capturar</button>
+      <button class="pestana" role="tab" type="button" data-pestana="ajustes" aria-selected="false" data-i18n="tab_ajustes">Ajustes</button>
+    </nav>
+
+    <main class="contenido">
+      <!-- ================= WATCHLIST ================= -->
+      <section class="panel activo" id="panel-watchlist" role="tabpanel">
+        <div id="vista-lista">
+          <div class="kpis" id="kpis">
+            <div class="kpi"><span class="kpi-valor" id="kpi-vigilados">0</span><span class="kpi-etiqueta" data-i18n="kpi_vigilados">Vigilados</span></div>
+            <div class="kpi"><span class="kpi-valor" id="kpi-oferta">0</span><span class="kpi-etiqueta" data-i18n="kpi_oferta">En oferta</span></div>
+            <div class="kpi"><span class="kpi-valor" id="kpi-minimo">0</span><span class="kpi-etiqueta" data-i18n="kpi_minimo">Mínimo 30d</span></div>
+          </div>
+
+          <div class="barra-busqueda" id="barra-busqueda">
+            <input id="buscar" type="search" data-i18n-ph="buscar_ph" placeholder="Buscar por nombre, tienda o #etiqueta" autocomplete="off">
+            <div class="fila-filtros">
+              <select id="filtro-tienda" aria-label="Tienda"></select>
+              <select id="filtro-etiqueta" aria-label="Etiqueta"></select>
+              <select id="orden" aria-label="Ordenar">
+                <option value="manual" data-i18n="orden_manual">Orden manual</option>
+                <option value="nombre" data-i18n="orden_nombre">Nombre</option>
+                <option value="precio" data-i18n="orden_precio">Precio</option>
+                <option value="cambio" data-i18n="orden_cambio">Cambio</option>
+                <option value="actualizado" data-i18n="orden_actualizado">Actualizado</option>
+              </select>
+            </div>
+            <div class="chips">
+              <button type="button" class="chip" id="chip-bajadas" aria-pressed="false" data-i18n="chip_bajadas">Bajadas</button>
+              <button type="button" class="chip" id="chip-oferta" aria-pressed="false" data-i18n="chip_oferta">En oferta</button>
+            </div>
+          </div>
+
+          <div class="vacio" id="vacio" hidden>
+            <div class="vacio-icono" aria-hidden="true">◎</div>
+            <h2 data-i18n="vacio_titulo">Aún no vigilas ningún producto</h2>
+            <p data-i18n="vacio_texto">Elige el precio en una página o pega el enlace de un producto. Te avisamos cuando baje.</p>
+            <button type="button" class="boton primario" id="vacio-capturar" data-i18n="vacio_boton">Capturar el primer producto</button>
+          </div>
+          <p class="sin-resultados" id="sin-resultados" hidden data-i18n="sin_resultados">Ningún producto coincide con los filtros.</p>
+
+          <div class="lista" id="lista" aria-live="polite"></div>
+        </div>
+
+        <div id="vista-detalle" hidden></div>
+      </section>
+
+      <!-- ================= CAPTURAR ================= -->
+      <section class="panel" id="panel-capturar" role="tabpanel" hidden>
+        <div class="tarjeta-bloque">
+          <h2 data-i18n="cap_titulo">Capturar con el cursor</h2>
+          <p class="texto-suave" data-i18n="cap_texto">Abre la página del producto, pulsa el botón y haz clic en el precio de contado. Puedes marcar varios y luego elegir cuál guardar. Esc termina.</p>
+          <button type="button" class="boton primario ancho" id="boton-capturar" data-i18n="cap_boton">Capturar precio en la página</button>
+        </div>
+
+        <div class="tarjeta-bloque" id="bloque-pendiente" hidden>
+          <h2 data-i18n="cap_pendiente_titulo">Precio capturado</h2>
+          <p class="texto-suave" id="pendiente-host"></p>
+          <div id="pendiente-opciones"></div>
+          <form id="form-guardar" class="formulario" autocomplete="off">
+            <label><span data-i18n="campo_nombre">Nombre</span><input name="nombre" maxlength="200"></label>
+            <div class="fila-dos">
+              <label><span data-i18n="campo_objetivo">Precio objetivo</span><input name="objetivo" inputmode="decimal" placeholder="0.00"></label>
+              <label><span data-i18n="campo_envio">Envío</span><input name="envio" inputmode="decimal" placeholder="0.00"></label>
+            </div>
+            <div class="fila-dos">
+              <label><span data-i18n="campo_impuestos">Impuestos no incluidos</span><input name="impuestos" inputmode="decimal" placeholder="0.00"></label>
+              <label><span data-i18n="campo_vincular">Vincular a</span><select name="vincular"></select></label>
+            </div>
+            <label><span data-i18n="campo_etiquetas">Etiquetas (separadas por coma)</span><input name="tags" maxlength="200" placeholder="audio, sony"></label>
+            <div class="fila-dos">
+              <label><span data-i18n="campo_kw_oblig">Palabras obligatorias</span><input name="kw_oblig" maxlength="200"></label>
+              <label><span data-i18n="campo_kw_excl">Palabras excluidas</span><input name="kw_excl" maxlength="200"></label>
+            </div>
+            <button type="submit" class="boton primario ancho" data-i18n="cap_guardar">Guardar en la watchlist</button>
+          </form>
+        </div>
+
+        <div class="tarjeta-bloque">
+          <h2 data-i18n="enlace_titulo">Pegar un enlace</h2>
+          <form id="form-enlace" class="formulario" autocomplete="off">
+            <label><span data-i18n="enlace_url">Dirección del producto (https)</span><input name="url" type="url" required maxlength="2000" placeholder="https://"></label>
+            <label><span data-i18n="campo_nombre">Nombre</span><input name="nombre" maxlength="200"></label>
+            <div class="fila-dos">
+              <label><span data-i18n="campo_objetivo">Precio objetivo</span><input name="objetivo" inputmode="decimal" placeholder="0.00"></label>
+              <label><span data-i18n="campo_envio">Envío</span><input name="envio" inputmode="decimal" placeholder="0.00"></label>
+            </div>
+            <div class="fila-dos">
+              <label><span data-i18n="campo_impuestos">Impuestos no incluidos</span><input name="impuestos" inputmode="decimal" placeholder="0.00"></label>
+              <label><span data-i18n="campo_etiquetas">Etiquetas</span><input name="tags" maxlength="200" placeholder="audio, sony"></label>
+            </div>
+            <div class="fila-dos">
+              <label><span data-i18n="campo_kw_oblig">Palabras obligatorias</span><input name="kw_oblig" maxlength="200"></label>
+              <label><span data-i18n="campo_kw_excl">Palabras excluidas</span><input name="kw_excl" maxlength="200"></label>
+            </div>
+            <button type="submit" class="boton primario ancho" data-i18n="enlace_guardar">Seguir este enlace</button>
+          </form>
+        </div>
+
+        <div class="tarjeta-bloque" id="bloque-fusion" hidden>
+          <p id="fusion-texto"></p>
+          <div class="acciones">
+            <button type="button" class="boton primario" id="fusion-si" data-i18n="fusion_si">Fusionar</button>
+            <button type="button" class="boton" id="fusion-no" data-i18n="fusion_no">Dejar separados</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= AJUSTES ================= -->
+      <section class="panel" id="panel-ajustes" role="tabpanel" hidden>
+        <div class="tarjeta-bloque">
+          <h2 data-i18n="aj_prefs">Preferencias</h2>
+          <div class="fila-campo">
+            <span data-i18n="tema_label">Tema</span>
+            <div class="segmentado" role="radiogroup">
+              <button type="button" data-tema-opcion="oscuro" data-i18n="aj_tema_oscuro">Oscuro</button>
+              <button type="button" data-tema-opcion="claro" data-i18n="aj_tema_claro">Claro</button>
+            </div>
+          </div>
+          <label class="fila-campo"><span data-i18n="idioma_label">Idioma</span>
+            <select id="aj-idioma"><option value="es">Español</option><option value="en">English</option></select>
+          </label>
+        </div>
+
+        <div class="tarjeta-bloque">
+          <h2 data-i18n="aj_revision">Revisión y alertas</h2>
+          <label class="fila-campo"><span data-i18n="aj_frecuencia">Frecuencia de revisión</span>
+            <select id="aj-intervalo">
+              <option value="60" data-i18n="int_1h">Cada 1 h</option>
+              <option value="180" data-i18n="int_3h">Cada 3 h</option>
+              <option value="360" data-i18n="int_6h">Cada 6 h</option>
+              <option value="720" data-i18n="int_12h">Cada 12 h</option>
+              <option value="1440" data-i18n="int_24h">Cada 24 h</option>
+              <option value="4320" data-i18n="int_3d">Cada 3 días</option>
+              <option value="7200" data-i18n="int_5d">Cada 5 días</option>
+            </select>
+          </label>
+          <label class="fila-campo"><span data-i18n="aj_rearme">Volver a avisar</span>
+            <select id="aj-rearme">
+              <option value="0" data-i18n="rearme_una">Una vez</option>
+              <option value="60" data-i18n="rearme_1h">Cada 1 h</option>
+              <option value="360" data-i18n="rearme_6h">Cada 6 h</option>
+              <option value="1440" data-i18n="rearme_24h">Cada 24 h</option>
+            </select>
+          </label>
+          <label class="fila-campo"><span data-i18n="aj_umbral">Aviso por caída (%)</span>
+            <input id="aj-umbral" type="number" min="1" max="90" step="1">
+          </label>
+          <label class="fila-campo fila-conmutador"><span data-i18n="aj_escalar">Leer páginas con JavaScript en ventana minimizada (Sticky Window)</span>
+            <input id="aj-escalar" type="checkbox">
+          </label>
+          <button type="button" class="boton primario ancho" id="aj-guardar" data-i18n="aj_guardar">Guardar reglas</button>
+        </div>
+
+        <div class="tarjeta-bloque">
+          <h2 data-i18n="aj_integra">Integraciones opcionales</h2>
+          <label class="campo-vertical"><span data-i18n="aj_webhook">Webhook (https, recibe POST JSON)</span>
+            <div class="fila-entrada"><input id="aj-webhook" type="url" maxlength="2000" placeholder="https://"><button type="button" class="boton" id="aj-guardar-webhook" data-i18n="guardar">Guardar</button></div>
+          </label>
+          <label class="campo-vertical"><span data-i18n="aj_sync">Sincronización (raw.githubusercontent.com)</span>
+            <div class="fila-entrada"><input id="aj-sync" type="url" maxlength="2000" placeholder="https://raw.githubusercontent.com/"><button type="button" class="boton" id="aj-probar-sync" data-i18n="aj_probar">Probar</button></div>
+          </label>
+          <p class="texto-suave pequeno" id="aj-sync-estado" hidden></p>
+        </div>
+
+        <div class="tarjeta-bloque">
+          <h2 data-i18n="aj_datos">Datos</h2>
+          <div class="acciones">
+            <button type="button" class="boton" id="aj-exportar-csv" data-i18n="aj_export_csv">Exportar CSV</button>
+            <button type="button" class="boton" id="aj-exportar-respaldo" data-i18n="aj_export_resp">Guardar respaldo</button>
+            <button type="button" class="boton" id="aj-importar-btn" data-i18n="aj_import_resp">Cargar respaldo</button>
+            <input id="aj-importar" type="file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+
+        <div class="tarjeta-bloque">
+          <h2 data-i18n="aj_privacidad">Privacidad</h2>
+          <ul class="lista-privacidad">
+            <li data-i18n="aj_priv_1">Tus productos, historial y ajustes se guardan solo en este navegador.</li>
+            <li data-i18n="aj_priv_2">Solo se leen las páginas de los enlaces que añades, y solo con permiso del sitio.</li>
+            <li data-i18n="aj_priv_3">Se respeta robots.txt. Si una tienda muestra un captcha, el producto queda como bloqueado.</li>
+            <li data-i18n="aj_priv_4">No hay cuentas ni analítica. El webhook y la sincronización se usan solo si los configuras.</li>
+          </ul>
+        </div>
+
+        <p class="pie-version" id="version"></p>
+      </section>
+    </main>
+
+    <div class="aviso" id="aviso" role="status" aria-live="polite" hidden></div>
+    <div class="vista-previa" id="vista-previa" hidden><img alt=""></div>
+  </div>
+
+  <script src="metrics.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

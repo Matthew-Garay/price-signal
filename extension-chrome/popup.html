@@ -97,17 +97,6 @@
 
       <!-- AGREGAR -->
       <section id="panel-agregar" class="panel" hidden>
-        <form id="form-buscar" class="formulario">
-          <label class="etiqueta-campo" for="q">Buscar por nombre</label>
-          <div class="fila-entrada">
-            <input id="q" class="campo" type="search" maxlength="120" placeholder="Ej. Sony WH-1000XM5" required autocomplete="off">
-            <button id="buscar-btn" class="btn btn-primario" type="submit">Buscar</button>
-          </div>
-        </form>
-        <ul id="fuentes" class="fuentes"></ul>
-        <div id="aviso-buscar" class="aviso" role="status" hidden></div>
-        <ul id="resultados" class="lista"></ul>
-
         <h2 class="seccion">Seguir un producto</h2>
         <form id="form-enlace" class="formulario">
           <label class="etiqueta-campo" for="enlace">Enlace del producto</label>
@@ -164,6 +153,14 @@
           <input id="notificar" type="checkbox">
           <span>Avisar en Chrome cuando haya ofertas</span>
         </label>
+
+        <h2 class="seccion">Respaldo</h2>
+        <p class="ayuda">Guarda tus productos seguidos en un archivo JSON y cárgalo en otro navegador o después de reinstalar la extensión.</p>
+        <div class="acciones-dobles">
+          <button id="exportar-respaldo" class="btn btn-secundario" type="button">Guardar respaldo</button>
+          <button id="importar-btn" class="btn btn-secundario" type="button">Cargar respaldo</button>
+        </div>
+        <input id="importar-respaldo" type="file" accept=".json,application/json" hidden>
 
         <h2 class="seccion">Datos</h2>
         <p class="ayuda">Tus productos y ajustes se guardan solo en este navegador. No hay cuentas ni datos personales.</p>

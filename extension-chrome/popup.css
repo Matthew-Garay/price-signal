@@ -218,13 +218,6 @@ html[data-tema="claro"] .ic-sol { display: block; }
 .campo::placeholder { color: var(--muted); opacity: .8; }
 .campo:focus { outline: none; border-color: var(--accent); }
 
-.fuentes { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
-.fuente { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
-.fuente::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
-.fuente b { color: var(--text); font-weight: 600; }
-.fuente.estado-ok::before { background: var(--ok); }
-.fuente.estado-error::before, .fuente.estado-limite::before, .fuente.estado-bloqueado::before { background: var(--bad); }
-#resultados { margin-top: 10px; }
 
 .segmentado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border); }
 .segmentado label { position: relative; }

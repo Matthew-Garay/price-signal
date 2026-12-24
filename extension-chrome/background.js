@@ -1,22 +1,20 @@
-// Service worker de Price Signal (v2.5).
+// Service worker de Price Signal (v2.6).
 // 1) Lista publicada en GitHub (precios.json), revisada cada hora.
 // 2) Productos seguidos por enlace: se abre su página en una pestaña en segundo plano y se lee el precio
 //    (JSON-LD, meta o selector elegido).
-// 3) Búsqueda por nombre en Mercado Libre (API pública; a veces la bloquea). Las tiendas sin búsqueda
-//    permitida se marcan como "sin soporte automático".
+// 3) Respaldo: importa un archivo JSON exportado desde Ajustes. La extensión no busca productos por nombre.
 
 const URL_PRECIOS = 'https://raw.githubusercontent.com/Matthew-Garay/price-signal/main/precios.json';
 const URL_HISTORIAL = 'https://raw.githubusercontent.com/Matthew-Garay/price-signal/main/historial.json';
 const ESTADOS_OFERTA = ['en_oferta', 'minimo_historico'];
 const PUNTOS_GRAFICA = 30;
-const URL_ML_BUSQUEDA = 'https://api.mercadolibre.com/sites/MLM/search';
 const ALARMA = 'revisar';
 const MINUTOS_ALARMA = 60;
 const HORAS_POR_DEFECTO = 3;   // frecuencia de revisión de productos seguidos; 0 = solo manual
 const MAX_SEGUIDOS = 15;
 const PREFIJO_PUBLICADO = 'oferta:';
 const PREFIJO_SEGUIDO = 'seguido:';
-const TIPOS = new Set(['actualizar', 'buscar', 'agregar-enlace', 'precio-elegido', 'fijar-objetivo', 'quitar-seguido', 'marcar-leido',
+const TIPOS = new Set(['actualizar', 'agregar-enlace', 'importar-respaldo', 'precio-elegido', 'fijar-objetivo', 'quitar-seguido', 'marcar-leido',
   'revisar-uno', 'reordenar', 'reiniciar-historial']);
 const ANCHO_RECORTE = 240;          // px: vista previa de la tienda guardada con cada producto seguido
 const MAX_RECORTE_CARACTERES = 150000;
@@ -25,7 +23,6 @@ const COLOR_INSIGNIA = '#34d399';
 const formato = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
 const limpiar = (texto, max) => String(texto ?? '').trim().slice(0, max);
-const sinAcentos = (texto) => String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function urlSegura(texto) {
   try {
@@ -485,81 +482,96 @@ async function revisarSeguidos({ forzar = false, ids = null } = {}) {
   await guardarSeguidos(actuales);
 }
 
-// ---------- Búsqueda por nombre ----------
+// ---------- Respaldo de productos seguidos ----------
+// El archivo lo guarda y lo carga tu usuario desde Ajustes. Se valida campo por campo y no se confía en nada.
 
-const PALABRAS_VACIAS = new Set(['de', 'la', 'el', 'los', 'las', 'con', 'para', 'y', 'o', 'en', 'un', 'una', 'del', 'por', 'sin']);
-// Artículos que no son producto nuevo: no se muestran si la búsqueda no los pide.
-const NO_NUEVO = ['reacondicionado', 'reacondicionada', 'renewed', 'refurbished', 'usado', 'usada', 'seminuevo', 'seminueva', 'open box'];
-const ACCESORIOS = ['funda', 'fundas', 'estuche', 'cable', 'cables', 'repuesto', 'soporte', 'protector', 'mica', 'cargador', 'adaptador', 'correa'];
+const FORMATO_RESPALDO = 'price-signal-respaldo';
+const VERSION_RESPALDO = 1;
+const MAX_BYTES_RESPALDO = 5 * 1024 * 1024;
+const MAX_PRODUCTOS_RESPALDO = 500;
+const MAX_HISTORIAL_RESPALDO = 200;
 
-function palabrasClave(texto) {
-  return [...new Set(sinAcentos(texto).split(/[^a-z0-9]+/).filter((t) => t && !PALABRAS_VACIAS.has(t)))];
+const numeroPositivo = (valor) => (typeof valor === 'number' && Number.isFinite(valor) && valor > 0 ? valor : null);
+
+// Convierte una entrada del archivo en un producto seguido, o null si no tiene un enlace https y un precio.
+function seguidoDesdeRespaldo(origen, id) {
+  if (!origen || typeof origen !== 'object') return null;
+  const url = urlSegura(limpiar(origen.url, 2000));
+  if (!url) return null;
+  const historial = (Array.isArray(origen.historial) ? origen.historial : [])
+    .filter((h) => h && typeof h.t === 'number' && Number.isFinite(h.t) && numeroPositivo(h.p))
+    .map((h) => ({ t: h.t, p: h.p }))
+    .slice(-MAX_HISTORIAL_RESPALDO);
+  const precio = historial.length ? historial[historial.length - 1].p : numeroPositivo(origen.precio);
+  if (!precio) return null;
+  const tienda = limpiar(origen.tienda, 80) || hostDe(url);
+  const recorte = typeof origen.recorte === 'string' && origen.recorte.startsWith('data:image/jpeg;base64,')
+    && origen.recorte.length <= MAX_RECORTE_CARACTERES ? origen.recorte : '';
+  return {
+    id,
+    url,
+    tienda,
+    selector: limpiar(origen.selector, 500),
+    nombre: limpiar(origen.nombre, 160) || tienda,
+    imagen: urlSegura(limpiar(origen.imagen, 2000)) ?? '',
+    recorte,
+    moneda: limpiar(origen.moneda, 5),
+    objetivo: numeroPositivo(origen.objetivo),
+    tags: normalizarEtiquetas(Array.isArray(origen.tags) ? origen.tags.join(' ') : ''),
+    precio,
+    precioInicial: historial.length ? historial[0].p : precio,
+    precioMin: historial.length ? Math.min(...historial.map((h) => h.p)) : precio,
+    historial: historial.length ? historial : [{ t: Date.now(), p: precio }],
+    revisadoEn: typeof origen.revisadoEn === 'number' && Number.isFinite(origen.revisadoEn) ? origen.revisadoEn : Date.now(),
+    error: '',
+  };
 }
 
-// ¿El título es el mismo producto? Los números de modelo deben aparecer aunque vengan pegados.
-function esMismoProducto(titulo, consulta) {
-  const claves = palabrasClave(consulta);
-  if (!claves.length) return true;
-  const enTitulo = new Set(palabrasClave(titulo));
-  const compacto = sinAcentos(titulo).replace(/[^a-z0-9]/g, '');
-  if (ACCESORIOS.some((a) => enTitulo.has(a) && !claves.includes(a))) return false;
-  if (NO_NUEVO.some((x) => sinAcentos(titulo).includes(x) && !claves.some((c) => x.includes(c)))) return false;
-  const esta = (c) => enTitulo.has(c) || compacto.includes(c);
-  if (claves.some((c) => /\d/.test(c) && !esta(c))) return false;
-  return claves.filter(esta).length / claves.length >= 0.6;
-}
-
-async function buscarMercadoLibre(q) {
-  const base = { tienda: 'Mercado Libre', resultados: [] };
-  let respuesta;
+async function importarRespaldo(texto) {
+  if (typeof texto !== 'string' || texto.length > MAX_BYTES_RESPALDO) throw new Error('El archivo es demasiado grande para ser un respaldo.');
+  let datos;
   try {
-    respuesta = await fetch(`${URL_ML_BUSQUEDA}?${new URLSearchParams({ q, limit: '30' })}`, {
-      headers: { Accept: 'application/json' },
-      credentials: 'omit',
-    });
+    datos = JSON.parse(texto);
   } catch {
-    return { ...base, estado: 'error', mensaje: 'Sin conexión con Mercado Libre.' };
+    throw new Error('El archivo no es un respaldo de Price Signal (no es JSON válido).');
   }
-  if (respuesta.status === 401 || respuesta.status === 403) {
-    return { ...base, estado: 'bloqueado', mensaje: 'Mercado Libre no permite búsquedas desde la extensión. Usa "Seguir un enlace".' };
+  if (datos?.formato !== FORMATO_RESPALDO || datos?.version !== VERSION_RESPALDO || !Array.isArray(datos.seguidos)) {
+    throw new Error('El archivo no es un respaldo de Price Signal compatible.');
   }
-  if (respuesta.status === 429) return { ...base, estado: 'limite', mensaje: 'Mercado Libre pidió esperar. Intenta más tarde.' };
-  if (!respuesta.ok) return { ...base, estado: 'error', mensaje: `Mercado Libre respondió ${respuesta.status}.` };
+  if (datos.seguidos.length > MAX_PRODUCTOS_RESPALDO) throw new Error(`El respaldo tiene más de ${MAX_PRODUCTOS_RESPALDO} productos.`);
 
-  const json = await respuesta.json().catch(() => ({}));
-  const vistos = new Set();
-  const resultados = [];
-  for (const it of json.results ?? []) {
-    const enlace = urlSegura(it.permalink ?? '');
-    if (!enlace || vistos.has(enlace) || it.currency_id !== 'MXN' || typeof it.price !== 'number' || it.price <= 0) continue;
-    const titulo = String(it.title ?? '');
-    if (!esMismoProducto(titulo, q)) continue;
-    vistos.add(enlace);
-    resultados.push({
-      titulo,
-      tienda: 'Mercado Libre',
-      url: enlace,
-      imagen: urlSegura(it.thumbnail ?? '') ?? '',
-      precio: it.price,
-      envioConfirmado: Boolean(it.shipping?.free_shipping),
-      total: it.price,
-    });
-  }
-  resultados.sort((a, b) => a.precio - b.precio);
-  return resultados.length
-    ? { ...base, estado: 'ok', mensaje: `${resultados.length} resultados`, resultados }
-    : { ...base, estado: 'sin-resultados', mensaje: 'Sin resultados del mismo producto.' };
-}
+  const lista = await leerSeguidos();
+  const claves = new Set(lista.map((p) => `${p.url}|${p.selector || ''}`));
+  const ids = new Set(lista.map((p) => String(p.id)));
+  const nuevos = [];
+  let duplicados = 0;
+  let invalidos = 0;
+  let sinEspacio = 0;
 
-async function buscarTexto(q) {
-  const fuentes = [
-    await buscarMercadoLibre(q),
-    { tienda: 'Amazon', estado: 'sin-soporte', mensaje: 'Sin búsqueda automática permitida. Usa "Seguir un enlace".', resultados: [] },
-    { tienda: 'Liverpool', estado: 'sin-soporte', mensaje: 'Sin búsqueda automática permitida. Usa "Seguir un enlace".', resultados: [] },
-    { tienda: 'Walmart', estado: 'sin-soporte', mensaje: 'Sin búsqueda automática permitida. Usa "Seguir un enlace".', resultados: [] },
-  ];
-  const resultados = fuentes.flatMap((f) => f.resultados).sort((a, b) => a.precio - b.precio);
-  return { fuentes, resultados };
+  for (const origen of datos.seguidos) {
+    let id = String(Date.now() + nuevos.length);
+    while (ids.has(id)) id = String(Number(id) + 1);
+    const producto = seguidoDesdeRespaldo(origen, id);
+    if (!producto) {
+      invalidos++;
+      continue;
+    }
+    const clave = `${producto.url}|${producto.selector}`;
+    if (claves.has(clave)) {
+      duplicados++;
+      continue;
+    }
+    if (lista.length + nuevos.length >= MAX_SEGUIDOS) {
+      sinEspacio++;
+      continue;
+    }
+    claves.add(clave);
+    ids.add(id);
+    nuevos.push(producto);
+  }
+
+  if (nuevos.length) await guardarSeguidos([...lista, ...nuevos]);
+  return { ok: true, importados: nuevos.length, duplicados, invalidos, sinEspacio, maximo: MAX_SEGUIDOS };
 }
 
 // ---------- Insignia: ofertas sin leer ----------
@@ -604,8 +616,8 @@ async function manejar(mensaje, remitente) {
     case 'actualizar':
       await Promise.all([revisarPublicados(), revisarSeguidos({ forzar: true })]);
       return { ok: true };
-    case 'buscar':
-      return { ok: true, ...(await buscarTexto(limpiar(mensaje.q, 120))) };
+    case 'importar-respaldo':
+      return importarRespaldo(mensaje.texto);
     case 'agregar-enlace':
       return agregarPorEnlace(mensaje);
     case 'precio-elegido':

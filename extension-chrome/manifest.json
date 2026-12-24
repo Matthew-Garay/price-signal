@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Price Signal: Price Tracker & Alerts",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Sigue precios de productos, mira su historial y avisa cuando bajan a tu precio objetivo.",
   "icons": {
     "128": "icon.png"
@@ -22,8 +22,7 @@
     "scripting"
   ],
   "host_permissions": [
-    "https://raw.githubusercontent.com/*",
-    "https://api.mercadolibre.com/*"
+    "https://raw.githubusercontent.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"

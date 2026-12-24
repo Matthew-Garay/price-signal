@@ -1,0 +1,39 @@
+[
+  {
+    "id": "auriculares-ejemplo",
+    "nombre": "Auriculares inalámbricos de ejemplo",
+    "keywords_obligatorias": ["auriculares", "inalámbricos"],
+    "keywords_excluidas": ["funda", "repuesto", "reacondicionado"],
+    "precio_minimo_filtro": 1000,
+    "precio_objetivo": 2500,
+    "tags": ["audio", "ejemplo"],
+    "alertas": ["objetivo", "minimo", "bajada"],
+    "urls_personalizadas": [
+      {
+        "tienda": "Tienda A (ejemplo)",
+        "url": "https://www.tienda-a.example/producto/auriculares-123"
+      },
+      {
+        "tienda": "Tienda B (ejemplo)",
+        "url": "https://www.tienda-b.example/p/auriculares-456",
+        "selector_css": "#precio-final"
+      }
+    ]
+  },
+  {
+    "id": "lector-ejemplo",
+    "nombre": "Lector electrónico de ejemplo 16 GB",
+    "keywords_obligatorias": ["lector", "16 GB"],
+    "keywords_excluidas": ["funda", "protector", "reacondicionado"],
+    "precio_minimo_filtro": 1500,
+    "precio_objetivo": 2800,
+    "tags": ["lectura", "ejemplo"],
+    "alertas": ["objetivo", "minimo", "disponibilidad", "imagen"],
+    "urls_personalizadas": [
+      {
+        "tienda": "Tienda A (ejemplo)",
+        "url": "https://www.tienda-a.example/producto/lector-789"
+      }
+    ]
+  }
+]

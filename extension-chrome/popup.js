@@ -479,30 +479,6 @@ function tarjetaPublicada(p, series, demo = false) {
   return tarjeta;
 }
 
-function tarjetaResultado(r) {
-  const seguir = el('button', { className: 'btn btn-secundario btn-pequeno', type: 'button', textContent: 'Seguir' });
-  seguir.addEventListener('click', async () => {
-    // El permiso se pide dentro del clic para que Chrome lo muestre.
-    const concedido = await chrome.permissions.request({ origins: [new URL(r.url).origin + '/*'] });
-    if (!concedido) return aviso('aviso-buscar', 'Necesitamos permiso para leer esa tienda.', 'error');
-    seguir.disabled = true;
-    const respuesta = await chrome.runtime.sendMessage({ tipo: 'agregar-enlace', url: r.url, objetivo: null, tags: '' });
-    seguir.disabled = false;
-    aviso('aviso-buscar', respuesta?.ok ? 'Agregado a Tus productos.' : (respuesta?.error || 'No pudimos seguirlo.'), respuesta?.ok ? 'ok' : '');
-    pintarTodo();
-  });
-  const enlace = urlSegura(r.url);
-  return el('li', { className: 'tarjeta' },
-    el('div', { className: 'tarjeta-cabecera' },
-      el('h3', { className: 'titulo', textContent: r.titulo || 'Producto', title: r.titulo || '' }),
-      el('span', { className: 'tienda', textContent: r.tienda })),
-    el('div', { className: 'precio-fila' },
-      el('span', { className: 'precio num' }, fmtExacto.format(r.precio)),
-      el('span', { className: 'precio-nota', textContent: r.envioConfirmado ? 'envío gratis' : 'envío por confirmar' })),
-    el('div', { className: 'pie-tarjeta' },
-      enlace ? el('a', { className: 'enlace-tienda', href: enlace, target: '_blank', rel: 'noopener noreferrer', textContent: 'Ver en tienda' }) : el('span'),
-      seguir));
-}
 
 // ---------- Filtros por #etiqueta ----------
 
@@ -695,42 +671,6 @@ $('actualizar').addEventListener('click', async () => {
   }
 });
 
-// ---------- Agregar: buscar ----------
-
-const CLASE_FUENTE = { ok: 'estado-ok', bloqueado: 'estado-bloqueado', limite: 'estado-limite', error: 'estado-error' };
-
-function pintarFuentes(fuentes) {
-  $('fuentes').replaceChildren(...fuentes.map((f) => el('li', {
-    className: 'fuente ' + (CLASE_FUENTE[f.estado] || ''),
-    title: f.mensaje || '',
-  }, el('b', { textContent: f.tienda }))));
-}
-
-$('form-buscar').addEventListener('submit', async (evento) => {
-  evento.preventDefault();
-  const q = $('q').value.trim();
-  if (!q) return;
-  $('buscar-btn').disabled = true;
-  $('resultados').replaceChildren();
-  aviso('aviso-buscar', 'Buscando…');
-
-  let r;
-  try {
-    r = await chrome.runtime.sendMessage({ tipo: 'buscar', q });
-  } catch {
-    r = { ok: false, error: 'No pudimos buscar. Intenta de nuevo.' };
-  }
-  $('buscar-btn').disabled = false;
-
-  if (!r?.ok) return aviso('aviso-buscar', r?.error || 'No pudimos buscar.');
-  pintarFuentes(r.fuentes);
-  if (!r.resultados.length) {
-    return aviso('aviso-buscar', 'Sin resultados automáticos. Pega el enlace del producto en "Seguir un producto".');
-  }
-  aviso('aviso-buscar', `${r.resultados.length} resultados, del más barato al más caro.`, 'ok');
-  $('resultados').replaceChildren(...escalonar(r.resultados.map(tarjetaResultado)));
-});
-
 // ---------- Agregar: por enlace, pestaña y captura ----------
 
 $('form-enlace').addEventListener('submit', async (evento) => {
@@ -817,6 +757,46 @@ $('borrar').addEventListener('click', async () => {
   if (!confirm('¿Borrar los productos que sigues y sus avisos? Esto no se puede deshacer.')) return;
   await chrome.storage.local.remove(['seguidos', 'notificados', 'vistos']);
   aviso('aviso-ajustes', 'Productos borrados.', 'ok');
+  pintarTodo();
+});
+
+// ---------- Respaldo ----------
+
+const MAX_BYTES_RESPALDO_POPUP = 5 * 1024 * 1024;  // mismo límite que el service worker
+
+$('exportar-respaldo').addEventListener('click', async () => {
+  const { seguidos = [] } = await chrome.storage.local.get('seguidos');
+  if (!seguidos.length) return aviso('aviso-ajustes', 'No hay productos seguidos para guardar.');
+  const respaldo = { formato: 'price-signal-respaldo', version: 1, creado: new Date().toISOString(), seguidos };
+  const blob = new Blob([JSON.stringify(respaldo, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const enlace = el('a', { href: url, download: `price-signal-respaldo-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  aviso('aviso-ajustes', `Respaldo guardado con ${seguidos.length} productos.`, 'ok');
+});
+
+$('importar-btn').addEventListener('click', () => $('importar-respaldo').click());
+
+$('importar-respaldo').addEventListener('change', async (evento) => {
+  const archivo = evento.target.files[0];
+  evento.target.value = '';  // permite volver a elegir el mismo archivo
+  if (!archivo) return;
+  if (archivo.size > MAX_BYTES_RESPALDO_POPUP) return aviso('aviso-ajustes', 'El archivo es demasiado grande para ser un respaldo.');
+  let r;
+  try {
+    r = await chrome.runtime.sendMessage({ tipo: 'importar-respaldo', texto: await archivo.text() });
+  } catch {
+    r = { ok: false, error: 'No pudimos cargar el respaldo. Intenta de nuevo.' };
+  }
+  if (!r?.ok) return aviso('aviso-ajustes', r?.error || 'No pudimos cargar el respaldo.');
+  const partes = [`Cargado${r.importados === 1 ? "" : "s"} ${r.importados} ${r.importados === 1 ? "producto" : "productos"}.`];
+  if (r.duplicados) partes.push(`${r.duplicados} ya estaban en tu lista.`);
+  if (r.invalidos) partes.push(`${r.invalidos} no eran válidos.`);
+  if (r.sinEspacio) partes.push(`${r.sinEspacio} no cupieron: el máximo es ${r.maximo}.`);
+  aviso('aviso-ajustes', partes.join(' '), r.importados ? 'ok' : '');
   pintarTodo();
 });
 
