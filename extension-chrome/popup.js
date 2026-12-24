@@ -437,7 +437,7 @@ function tarjeta(p) {
       miniatura,
       el('div', { class: 'tarjeta-titulo' }, [
         el('h3', { text: titulo }),
-        el('p', { class: 'host', text: p.tiendas.map((t) => t.host).join(' · ') }),
+        el('p', { class: 'host', text: [...new Set(p.tiendas.map((t) => t.host))].join(' · ') }),
       ]),
     ]),
     el('div', { class: 'tarjeta-pie' }, [
