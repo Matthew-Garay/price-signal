@@ -135,6 +135,23 @@ def main():
         check("respaldo con formato 3 y 1 producto",
               respaldo.get("formato") == "price-signal-respaldo" and respaldo.get("version") == 3 and len(respaldo.get("productos", [])) == 1)
 
+        # 8b. Tienda más barata: con una segunda tienda más barata, el detalle la señala
+        popup.click('.pestana[data-pestana="watchlist"]')
+        pid = listar()[0]["id"]
+        probador.evaluate("([id, url]) => window.enviar({tipo:'agregar-tienda', id, url})", [pid, f"{url_base}/otra"])
+        popup.reload()
+        popup.wait_for_selector(".tarjeta", timeout=20000)
+        popup.click(".tarjeta")
+        popup.wait_for_selector("#vista-detalle:not([hidden])")
+        popup.wait_for_function("() => document.querySelectorAll('#vista-detalle .tienda').length === 2", timeout=20000)
+        check("detalle muestra el precio de la tienda más barata ($3,500.00)", "$3,500.00" in popup.inner_text("#vista-detalle .precio"))
+        check("el detalle nombra la tienda más barata", popup.locator("#vista-detalle .mas-barato").count() == 1)
+        fila = popup.locator("#vista-detalle .tienda.mas-barato-fila")
+        check("la fila más barata lleva la etiqueta Más barato",
+              fila.count() == 1 and "$3,500.00" in fila.inner_text() and "Más barato" in fila.inner_text())
+        popup.click("#vista-detalle .boton.pequeno")
+        popup.wait_for_selector("#vista-lista:not([hidden])")
+
         # 9. Eliminar (con confirmación) y restaurar desde el respaldo
         popup.click('.pestana[data-pestana="watchlist"]')
         popup.click(".tarjeta")
