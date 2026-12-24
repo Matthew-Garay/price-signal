@@ -1,30 +1,29 @@
 {
   "manifest_version": 3,
   "name": "Price Signal: Price Tracker & Alerts",
-  "version": "2.6.0",
-  "description": "Sigue precios de productos, mira su historial y avisa cuando bajan a tu precio objetivo.",
-  "icons": {
-    "128": "icon.png"
-  },
-  "action": {
-    "default_title": "Price Signal",
-    "default_popup": "popup.html",
-    "default_icon": "icon.png"
-  },
-  "background": {
-    "service_worker": "background.js"
-  },
+  "short_name": "Price Signal",
+  "version": "3.0.0",
+  "description": "Sigue precios de productos, revisa su historial y recibe un aviso cuando bajan a tu precio objetivo.",
   "permissions": [
     "storage",
     "alarms",
     "notifications",
     "activeTab",
-    "scripting"
-  ],
-  "host_permissions": [
-    "https://raw.githubusercontent.com/*"
+    "scripting",
+    "offscreen"
   ],
   "optional_host_permissions": [
     "https://*/*"
-  ]
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Price Signal",
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "128": "icon.png"
+  }
 }

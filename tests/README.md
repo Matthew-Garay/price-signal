@@ -29,7 +29,7 @@ Una sola prueba:
 python tests/test_bot_alertas.py
 ```
 
-Pruebas unitarias del parser y de las métricas de la extensión v3 (`extension-v3/`), con Node 18 o superior.
+Pruebas unitarias del parser y de las métricas de la extensión (`extension-chrome/`), con Node 18 o superior.
 No las ejecuta `ejecutar_todo.py`:
 
 ```
@@ -49,28 +49,27 @@ y sale con código 1 si algo falla.
 | `test_bot_filtros.py` | Lectura de precios en distintos formatos, palabras clave y precio mínimo, JSON-LD con `@graph` | Python |
 | `test_bot_integracion.py` | Seis revisiones seguidas con tres tiendas en un servidor local: caída sospechosa, confirmación, tienda que deja de responder, agotado | Python + Chromium |
 | `test_bot_eventos.py` | Qué avisos se envían en una secuencia (sin repetir avisos sin cambios, un solo aviso agrupado, aviso de agotado) | Python + Chromium |
-| `test_extension_popup.py` | Publicados y seguidos, búsqueda sin acentos, orden, marcado de leídos, insignia, exportación CSV, errores de JavaScript | Chromium con la extensión |
-| `test_extension_graficas.py` | Novedades, gráfica con rangos de 30 días / 90 días / 1 año / todo, filtros de estado, «Revisar», reordenado, ajustes, reinicio de historiales | Chromium con la extensión |
-| `test_extension_respaldo.py` | Guardar y cargar respaldo JSON, duplicados, archivos inválidos, límite de 15 productos, y que la búsqueda de Mercado Libre ya no existe | Chromium con la extensión |
-| `test_extension_multi_seleccion.py` | Elegir dos precios de una misma página con el selector visual, no duplicar, Esc muestra el resumen y luego cierra | Chromium con la extensión |
+| `test_extension_v3_backend.py` | Alta de producto y lectura JSON-LD, offscreen cerrado, alertas de objetivo y mínimo, sin repetir avisos, lecturas sospechosas y confirmación, página con JavaScript, captcha, robots.txt, permisos de host, selector visual con shadow DOM, ajustes y métricas | Chromium + openssl |
+| `test_extension_v3_popup.py` | Estado vacío, ventana de 400 × 580 sin desbordamiento, costo total, gráfica, revisar y editar, búsqueda y filtros, tema e idioma, reglas, CSV y respaldo, eliminar con confirmación, captura pendiente, reordenado y errores de consola | Chromium + openssl |
+| `test_extension_v3_auditoria.py` | Regresiones de la auditoría: JSON-LD no confirmado, `AggregateOffer`, CLP sin decimales, `cf-mitigated`, selector visual con precio tachado por CSS, KPI de mínimo con una sola lectura | Chromium + openssl |
 
-Archivos de apoyo: `comun.py` (ayudas compartidas), `ejecutar_todo.py` (ejecuta todo) y
-`fixtures/multi.html` (página de prueba del selector).
+Archivos de apoyo: `comun.py` (ayudas de las pruebas del bot), `v3_comun.py` (servidor HTTPS local,
+certificado temporal y copia de la extensión para las pruebas de la v3) y `ejecutar_todo.py`
+(ejecuta todo).
 
 ## Cómo funcionan las pruebas de la extensión
 
-Cada prueba copia `extension-chrome/` a una carpeta temporal y abre Chromium con esa copia
-usando Playwright. Los datos de prueba se escriben en `chrome.storage` del service worker.
-La página de la prueba de multi-selección se sirve con interceptación de Playwright, así que
-no hace falta servidor ni certificado. Para esa copia se añade un permiso de host de prueba.
+Las pruebas de la extensión copian `extension-chrome/` a una carpeta temporal, abren Chromium con
+esa copia usando Playwright y sirven las páginas de prueba desde un servidor HTTPS en `127.0.0.1`.
+El certificado se crea en cada ejecución con `openssl`, que debe estar en el PATH (viene con
+Git for Windows). Para esa copia se añade un permiso de host de prueba (`prueba.local`); el repo
+no cambia. Los datos de prueba se escriben en `chrome.storage` del service worker.
 
 ## Qué no cubren
 
 - **Arrastre con el ratón real** en el popup. Playwright no inicia arrastres nativos de HTML5
   en el Chromium headless; el reordenado se prueba con los mismos eventos disparados a mano.
   Hay que probarlo con el ratón en Chrome.
-- **Vista previa de la captura** (`captureVisibleTab`): requiere un gesto real del usuario
-  (`activeTab`). El recorte en sí sí se verificó con una imagen de prueba.
 - **Instalación en Chrome y revisión de Chrome Web Store.**
 - **Tiendas reales.** Las pruebas del bot usan páginas locales, así que no dependen de la red ni de
   que una tienda esté disponible. El bot no consulta búsquedas de Mercado Libre ni de Amazon.

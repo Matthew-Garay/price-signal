@@ -1,0 +1,127 @@
+"""Ayudas compartidas por las pruebas de la extensión v3 (extension-chrome/).
+
+Genera un certificado TLS temporal con openssl (debe estar en el PATH) y una copia de la extensión
+en una carpeta temporal. Ninguna prueba escribe en el repo.
+"""
+import atexit
+import json
+import shutil
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+RAIZ = Path(__file__).resolve().parents[1]
+EXTENSION = RAIZ / "extension-chrome"
+SCRATCH = Path(tempfile.mkdtemp(prefix="ps-v3-"))
+atexit.register(shutil.rmtree, SCRATCH, ignore_errors=True)
+EXT = None   # carpeta temporal con la copia de la extensión (la fija preparar_extension)
+CERT = None
+KEY = None
+
+ESTADO = {"precio": "4699.00", "visible": "$4,699.00"}
+ROBOTS = "User-agent: *\nDisallow: /privado\n"
+resultados = []
+
+
+def verificar(nombre, cumple, detalle=""):
+    resultados.append(bool(cumple))
+    print(("PASS " if cumple else "FAIL ") + nombre + (f"  [{detalle}]" if detalle and not cumple else ""))
+
+
+def pagina_producto(precio_num, visible, nombre="Audifonos Demo XM5", puerto=0):
+    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>{nombre}</title>
+<script type="application/ld+json">{{"@context":"https://schema.org","@type":"Product","name":"{nombre}",
+"image":"https://prueba.local:{puerto}/img.jpg","offers":{{"@type":"Offer","price":"{precio_num}",
+"priceCurrency":"MXN","availability":"https://schema.org/InStock"}}}}</script></head>
+<body><h1>{nombre}</h1><div class="precio">{visible}</div></body></html>""".encode("utf-8")
+
+
+PICKER = b"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Picker</title></head><body>
+<div class="card"><p class="nombre">Audifonos XM5</p><span class="precio-final">$1,299.00</span> <s>$1,899.00</s></div>
+<div id="sh"></div>
+<script>const r = document.getElementById('sh').attachShadow({mode:'open'}); r.innerHTML = '<span class="sp">$777.00</span>';</script>
+</body></html>"""
+
+
+class Servidor(BaseHTTPRequestHandler):
+    puerto = 0
+
+    def do_GET(self):
+        ruta = self.path.split("?")[0]
+        tipo, codigo = "text/html; charset=utf-8", 200
+        if ruta == "/robots.txt":
+            cuerpo, tipo = ROBOTS.encode(), "text/plain"
+        elif ruta == "/producto":
+            cuerpo = pagina_producto(ESTADO["precio"], ESTADO["visible"], puerto=self.puerto)
+        elif ruta == "/js":
+            cuerpo = (b'<!doctype html><html><head><title>JS</title></head><body>'
+                      b'<div class="precio-final" id="p"></div>'
+                      b'<script>setTimeout(function(){document.getElementById("p").textContent="$2,499.00"},300);</script>'
+                      b'</body></html>')
+        elif ruta == "/captcha":
+            cuerpo = b"<!doctype html><html><head><title>Just a moment...</title></head><body>cf-challenge</body></html>"
+        elif ruta.startswith("/privado"):
+            cuerpo = pagina_producto("1000.00", "$1,000.00", "Privado", puerto=self.puerto)
+        elif ruta == "/sinprecio":
+            cuerpo = b"<!doctype html><html><head><title>Tienda</title></head><body><p>Sin precio</p></body></html>"
+        elif ruta == "/picker":
+            cuerpo = PICKER
+        elif ruta == "/img.jpg":
+            cuerpo, tipo = b"x", "image/jpeg"
+        else:
+            cuerpo, codigo = b"no", 404
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(cuerpo)))
+        self.end_headers()
+        self.wfile.write(cuerpo)
+
+    def log_message(self, *args):
+        pass
+
+
+def generar_certificado():
+    """Certificado autofirmado para prueba.local, creado una vez por ejecución."""
+    global CERT, KEY
+    CERT, KEY = SCRATCH / "cert.pem", SCRATCH / "key.pem"
+    if CERT.exists() and KEY.exists():
+        return
+    try:
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(KEY), "-out", str(CERT),
+             "-days", "2", "-subj", "/CN=prueba.local", "-addext", "subjectAltName=DNS:prueba.local"],
+            check=True, capture_output=True,
+        )
+    except FileNotFoundError:
+        raise RuntimeError("Estas pruebas necesitan openssl en el PATH (viene con Git for Windows).")
+
+
+def preparar_extension():
+    global EXT
+    generar_certificado()
+    EXT = SCRATCH / "ext"
+    if EXT.exists():
+        shutil.rmtree(EXT)
+    shutil.copytree(EXTENSION, EXT)
+    manifest_path = EXT / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["host_permissions"] = ["https://prueba.local/*"]
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    (EXT / "probador.html").write_text('<!doctype html><script src="probador.js"></script>', encoding="utf-8")
+    (EXT / "probador.js").write_text("window.enviar = (m) => chrome.runtime.sendMessage(m);", encoding="utf-8")
+
+
+def iniciar_servidor():
+    servidor = ThreadingHTTPServer(("127.0.0.1", 0), Servidor)
+    contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    contexto.load_cert_chain(CERT, KEY)
+    servidor.socket = contexto.wrap_socket(servidor.socket, server_side=True)
+    Servidor.puerto = servidor.server_address[1]
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    return servidor, servidor.server_address[1]

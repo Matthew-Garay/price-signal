@@ -1,0 +1,155 @@
+"""Pruebas e2e del motor de la extensión v3 en Chromium real: alta de producto, lectura JSON-LD,
+offscreen, captura con selector visual, ajustes y métricas.
+
+Usa un servidor HTTPS local y una copia temporal de extension-chrome/.
+Ejecutar desde la raíz del proyecto:  python tests/test_extension_v3_backend.py
+"""
+import sys
+import tempfile
+
+import v3_comun as comun
+from v3_comun import ESTADO, Servidor, verificar, resultados, pagina_producto, preparar_extension, iniciar_servidor  # noqa: F401
+from playwright.sync_api import sync_playwright
+
+
+def main():
+    preparar_extension()
+    servidor, puerto = iniciar_servidor()
+    base = f"https://prueba.local:{puerto}"
+    perfil = tempfile.mkdtemp(prefix="ps-perfil-")
+    args = [
+        f"--disable-extensions-except={comun.EXT}",
+        f"--load-extension={comun.EXT}",
+        "--host-resolver-rules=MAP prueba.local 127.0.0.1",
+        "--ignore-certificate-errors",
+    ]
+    with sync_playwright() as p:
+        ctx = p.chromium.launch_persistent_context(perfil, channel="chromium", headless=True, args=args)
+        sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=30000)
+        ext_id = sw.url.split("/")[2]
+        probador = ctx.new_page()
+        probador.goto(f"chrome-extension://{ext_id}/probador.html")
+
+        def msg(m):
+            return probador.evaluate("(m) => window.enviar(m)", m)
+
+        def listar():
+            return msg({"tipo": "listar"})["productos"]
+
+        def buscar(pid):
+            return next(p for p in listar() if p["id"] == pid)
+
+        # 1. Alta de producto (JSON-LD, lectura por offscreen)
+        r = msg({"tipo": "agregar", "datos": {"url": f"{base}/producto", "nombre": "", "objetivo": 4000, "moneda": "MXN"}})
+        verificar("agregar devuelve ok", r.get("ok"), str(r))
+        pid = r.get("id")
+        prod = buscar(pid)
+        t0 = prod["tiendas"][0]
+        verificar("lectura JSON-LD: 4699 MXN = 469900 minor", t0["ultimo"] and t0["ultimo"]["minor"] == 469900, str(t0.get("ultimo")))
+        verificar("estado ok y validado", t0["estado"] == "ok", t0["estado"] + " " + t0["motivo"])
+        verificar("nombre tomado del JSON-LD", prod["nombre"] == "Audifonos Demo XM5", prod["nombre"])
+        verificar("objetivo guardado en minor (4000 MXN)", prod["objetivo"] == 400000, str(prod["objetivo"]))
+        verificar("offscreen cerrado tras la lectura",
+                  len(probador.evaluate("() => chrome.runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT']})")) == 0)
+
+        # 2. Baja por debajo del objetivo: alerta de objetivo y nuevo mínimo
+        ESTADO.update({"precio": "3999.00", "visible": "$3,999.00"})
+        msg({"tipo": "revisar", "id": pid})
+        prod = buscar(pid)
+        verificar("baja a 3999 registrada", prod["tiendas"][0]["ultimo"]["minor"] == 399900)
+        aviso_obj = prod.get("ultimoAviso", {}).get("objetivo")
+        verificar("alerta de objetivo registrada", aviso_obj is not None)
+        verificar("alerta de nuevo mínimo registrada", prod.get("ultimoAviso", {}).get("nuevo-minimo") is not None)
+        marca = aviso_obj["t"] if aviso_obj else None
+
+        # 3. Misma lectura: no repite la alerta de objetivo (histéresis / estado)
+        msg({"tipo": "revisar", "id": pid})
+        prod = buscar(pid)
+        verificar("sin repetir aviso de objetivo con el mismo precio",
+                  prod.get("ultimoAviso", {}).get("objetivo", {}).get("t") == marca)
+
+        # 4. Caída mayor a 70 %: por verificar, luego confirmada con segunda lectura
+        ESTADO.update({"precio": "900.00", "visible": "$900.00"})
+        msg({"tipo": "revisar", "id": pid})
+        t1 = buscar(pid)["tiendas"][0]
+        verificar("caída >70 % queda por verificar", t1["estado"] == "por verificar", t1["estado"])
+        verificar("la lectura sospechosa no entra al historial", t1["serie"][-1][1] == 399900, str(t1["serie"]))
+        verificar("la lectura sospechosa queda como pendiente", t1.get("pendiente") == {"p": 90000}, str(t1.get("pendiente")))
+        msg({"tipo": "revisar", "id": pid})
+        t2 = buscar(pid)["tiendas"][0]
+        verificar("segunda lectura confirma la caída", t2["ultimo"]["minor"] == 90000 and t2["serie"][-1][1] == 90000,
+                  str(t2["ultimo"]) + " " + str(t2["serie"]))
+        verificar("la confirmación limpia el pendiente", t2.get("pendiente") is None)
+
+        # 5. Precio cargado con JavaScript: escala a ventana minimizada
+        r = msg({"tipo": "agregar", "datos": {"url": f"{base}/js", "moneda": "MXN"}})
+        t_js = buscar(r["id"])["tiendas"][0]
+        verificar("página con JS: precio leído con ventana minimizada",
+                  t_js["ultimo"] and t_js["ultimo"]["minor"] == 249900, f"{t_js['estado']} / {t_js['motivo']}")
+
+        # 6. Captcha: bloqueado, sin escribir $0 ni precio falso
+        r = msg({"tipo": "agregar", "datos": {"url": f"{base}/captcha"}})
+        t_cap = buscar(r["id"])["tiendas"][0]
+        verificar("captcha marca bloqueado y no escribe precio", t_cap["estado"] == "bloqueado" and t_cap["ultimo"] is None,
+                  f"{t_cap['estado']} {t_cap['ultimo']}")
+
+        # 7. robots.txt: ruta disallow no se lee
+        r = msg({"tipo": "agregar", "datos": {"url": f"{base}/privado/x"}})
+        t_rob = buscar(r["id"])["tiendas"][0]
+        verificar("robots.txt bloquea la ruta privada", t_rob["estado"] == "bloqueado" and "robots" in t_rob["motivo"],
+                  t_rob["estado"] + " " + t_rob["motivo"])
+
+        # 8. Sin permiso de host: no se descarga
+        r = msg({"tipo": "agregar", "datos": {"url": f"https://127.0.0.1:{puerto}/producto"}})
+        t_perm = buscar(r["id"])["tiendas"][0]
+        verificar("sin permiso de host no se lee", t_perm["estado"] == "sin permiso", t_perm["estado"])
+
+        # 9. Página sin precio: no es ok
+        r = msg({"tipo": "agregar", "datos": {"url": f"{base}/sinprecio"}})
+        t_sin = buscar(r["id"])["tiendas"][0]
+        verificar("página sin precio no queda ok", t_sin["estado"] not in ("ok", "sin verificar"), t_sin["estado"])
+
+        # 10. Selector visual: anclaje dentro de shadowRoot abierto
+        page = ctx.new_page()
+        page.add_init_script("window.chrome = {runtime: {sendMessage: (m) => { window.__msg = m; return Promise.resolve(); }}};")
+        page.goto(f"{base}/picker")
+        page.add_script_tag(path=str(comun.EXT / "content.js"))
+        xy = page.evaluate("""() => {
+            const r = document.getElementById('sh').shadowRoot.querySelector('.sp').getBoundingClientRect();
+            return [r.x + r.width / 2, r.y + r.height / 2];
+        }""")
+        page.mouse.move(xy[0], xy[1])
+        page.mouse.click(xy[0], xy[1])
+        page.keyboard.press("Escape")
+        page.add_script_tag(path=str(comun.EXT / "parser.js"))
+        anclaje = page.evaluate("() => window.__msg && window.__msg.anclajes")
+        verificar("selector visual guarda un anclaje", bool(anclaje), str(anclaje))
+        if anclaje:
+            lectura = page.evaluate("(a) => PPParser.extraerPrecio(document, {anclajes: a})", anclaje)
+            verificar("anclaje en shadow DOM lee 777.00 = 77700",
+                      lectura.get("ok") and lectura["precio"]["minor"] == 77700, str(lectura))
+            verificar("el anclaje usa shadow", bool(anclaje[0]["shadow"]), str(anclaje))
+        page.close()
+
+        # 11. Ajustes y limpieza
+        ajuste = msg({"tipo": "ajustes", "cambios": {"umbralCaida": 0, "rearme": 99999}})
+        verificar("ajustes acotados (umbral mínimo 1, rearme máximo 10080)",
+                  ajuste["ajustes"]["umbralCaida"] == 1 and ajuste["ajustes"]["rearme"] == 10080, str(ajuste["ajustes"]))
+        m = msg({"tipo": "metricas", "id": pid})
+        verificar("métricas devuelven estadísticas", m.get("ok") and m["tiendas"][0]["metricas"]["minimo"] == 90000,
+                  str(m)[:300])
+        msg({"tipo": "eliminar", "id": pid})
+        verificar("eliminar quita el producto", all(p["id"] != pid for p in listar()))
+
+        ctx.close()
+    servidor.shutdown()
+
+    total = len(resultados)
+    ok = sum(resultados)
+    print(f"\n{ok} de {total} comprobaciones pasan")
+    if ok != total:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

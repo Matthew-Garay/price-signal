@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const extension = new URL('../extension-v3/', import.meta.url);
+const extension = new URL('../extension-chrome/', import.meta.url);
 await import(pathToFileURL(fileURLToPath(new URL('parser.js', extension))).href);
 await import(pathToFileURL(fileURLToPath(new URL('metrics.js', extension))).href);
 const P = globalThis.PPParser;
