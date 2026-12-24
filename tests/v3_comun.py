@@ -59,6 +59,8 @@ class Servidor(BaseHTTPRequestHandler):
             cuerpo, tipo = ROBOTS.encode(), "text/plain"
         elif ruta == "/producto":
             cuerpo = pagina_producto(ESTADO["precio"], ESTADO["visible"], puerto=self.puerto)
+        elif ruta == "/otra":
+            cuerpo = pagina_producto("3500.00", "$3,500.00", puerto=self.puerto)
         elif ruta == "/js":
             cuerpo = (b'<!doctype html><html><head><title>JS</title></head><body>'
                       b'<div class="precio-final" id="p"></div>'

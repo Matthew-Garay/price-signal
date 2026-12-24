@@ -84,6 +84,7 @@ const I18N = {
     ed_intervalo: 'Frecuencia', ed_umbral: 'Aviso por caída (%)', ed_rearme: 'Volver a avisar', ed_guardar: 'Guardar cambios',
     ed_global: 'Global', ed_numero_invalido: 'Revisa los importes: usa solo números.',
     csv: 'CSV', csv_ok: 'CSV descargado.',
+    mas_barato: 'Más barato en {host}', mas_barato_etiqueta: 'Más barato',
     cargando: 'Cargando…', revisado_ok: 'Revisión terminada.', producto_eliminado: 'Producto eliminado.',
     guardado_ok: 'Guardado en tu watchlist.', ya_existe: 'Ese enlace ya estaba en tu watchlist.',
     captura_pendiente_guardada: 'Precio guardado.', url_invalida: 'La dirección debe empezar con https://',
@@ -155,6 +156,7 @@ const I18N = {
     ed_intervalo: 'Frequency', ed_umbral: 'Drop alert (%)', ed_rearme: 'Alert again', ed_guardar: 'Save changes',
     ed_global: 'Global', ed_numero_invalido: 'Check the amounts: use numbers only.',
     csv: 'CSV', csv_ok: 'CSV downloaded.',
+    mas_barato: 'Cheapest at {host}', mas_barato_etiqueta: 'Cheapest',
     cargando: 'Loading…', revisado_ok: 'Check finished.', producto_eliminado: 'Product deleted.',
     guardado_ok: 'Saved to your watchlist.', ya_existe: 'That link was already in your watchlist.',
     captura_pendiente_guardada: 'Price saved.', url_invalida: 'The address must start with https://',
@@ -721,11 +723,13 @@ function bloqueGrafica(serie, moneda) {
 }
 
 function listaTiendas(producto) {
+  const mejor = mejorDe(producto);
   return el('div', { class: 'tiendas-lista' }, producto.tiendas.map((tienda, indice) => {
     const claseEstado = tienda.estado === 'ok' ? 'estado-ok' : ESTADOS_ALERTA.includes(tienda.estado) ? 'estado-alerta' : '';
     const textoEstado = T(`est_${claveEstado(tienda.estado)}`) + (tienda.motivo ? ` · ${tienda.motivo}` : '');
+    const esMasBarato = producto.tiendas.length > 1 && !!mejor && tienda.id === mejor.id;
     return el('div', {
-      class: 'tienda',
+      class: esMasBarato ? 'tienda mas-barato-fila' : 'tienda',
       'data-activa': indice === estado.tiendaIdx ? 'true' : 'false',
       on: {
         click: (evento) => {
@@ -735,7 +739,10 @@ function listaTiendas(producto) {
         },
       },
     }, [
-      el('span', { class: 'tienda-host', text: tienda.host }),
+      el('span', { class: 'tienda-host' }, [
+        tienda.host,
+        esMasBarato ? el('span', { class: 'etiqueta-mas-barato', text: T('mas_barato_etiqueta') }) : null,
+      ]),
       el('span', { class: 'tienda-precio', text: dinero(tienda.ultimo?.minor ?? null, producto.moneda) }),
       el('span', { class: `tienda-estado ${claseEstado}`, text: textoEstado, title: tienda.motivo || '' }),
       el('div', { class: 'tienda-acciones' }, [
@@ -875,6 +882,7 @@ function renderDetalle() {
     el('span', { class: 'precio', text: precioTexto }),
     variacion !== null && variacion !== 0 ? el('span', { class: `pill ${variacion < 0 ? 'bajo' : 'subio'}`, text: porcentaje(variacion) }) : null,
     producto.objetivo != null ? el('span', { class: 'texto-suave pequeno', text: T('objetivo_de', { precio: dinero(producto.objetivo, moneda) }) }) : null,
+    mejor && producto.tiendas.length > 1 ? el('p', { class: 'mas-barato', text: T('mas_barato', { host: mejor.host }) }) : null,
   ]);
 
   const acciones = el('div', { class: 'acciones' }, [

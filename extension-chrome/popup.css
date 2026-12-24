@@ -568,6 +568,18 @@ button:focus-visible,
 }
 
 .tienda-host { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tienda.mas-barato-fila { border-color: var(--bajo); }
+.etiqueta-mas-barato {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bajo);
+  background: var(--bajo-fondo);
+  border-radius: 999px;
+  padding: 1px 7px;
+  vertical-align: 1px;
+}
+.precio-grande .mas-barato { flex-basis: 100%; margin: 0; color: var(--bajo); font-size: 13px; font-weight: 600; }
 .tienda-precio { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tienda-estado { color: var(--texto-2); font-size: 11px; grid-column: 1 / 2; }
 .tienda-acciones { grid-row: 1 / 3; grid-column: 2 / 3; display: flex; gap: 4px; }
