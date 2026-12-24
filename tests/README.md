@@ -38,6 +38,7 @@ y sale con código 1 si algo falla.
 |---|---|---|
 | `test_bot_estadisticas.py` | JSON-LD (precio y disponibilidad), elección de la tienda más barata, agotado vs. error, estados de precio, anomalías, webhook solo con https | Python |
 | `test_bot_alertas.py` | Reglas de alerta por producto, eventos (objetivo, mínimo, bajada, disponibilidad, imagen), mensajes, histéresis | Python |
+| `test_bot_fuentes.py` | Escalera para URLs que eliges (JSON-LD, meta OpenGraph, selector CSS, precio común), robots.txt, captcha, palabras clave en la página, separadores de miles, `selector_css` opcional | Python; Chromium para los casos con navegador |
 | `test_bot_filtros.py` | Lectura de precios en distintos formatos, palabras clave y precio mínimo, JSON-LD con `@graph` | Python |
 | `test_bot_integracion.py` | Seis revisiones seguidas con tres tiendas en un servidor local: caída sospechosa, confirmación, tienda que deja de responder, agotado | Python + Chromium |
 | `test_bot_eventos.py` | Qué avisos se envían en una secuencia (sin repetir avisos sin cambios, un solo aviso agrupado, aviso de agotado) | Python + Chromium |
@@ -63,8 +64,8 @@ no hace falta servidor ni certificado. Para esa copia se añade un permiso de ho
 - **Vista previa de la captura** (`captureVisibleTab`): requiere un gesto real del usuario
   (`activeTab`). El recorte en sí sí se verificó con una imagen de prueba.
 - **Instalación en Chrome y revisión de Chrome Web Store.**
-- **Mercado Libre real.** Las pruebas del bot reemplazan la búsqueda por una respuesta
-  «bloqueada», así que el resultado no depende de la red ni de las credenciales.
+- **Tiendas reales.** Las pruebas del bot usan páginas locales, así que no dependen de la red ni de
+  que una tienda esté disponible. El bot no consulta búsquedas de Mercado Libre ni de Amazon.
 - **El workflow de GitHub Actions.** Se prueba aparte, con *Actions → Run workflow*.
 
 ## Al agregar una función
