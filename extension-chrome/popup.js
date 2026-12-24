@@ -89,6 +89,7 @@ const I18N = {
     guardado_ok: 'Guardado en tu watchlist.', ya_existe: 'Ese enlace ya estaba en tu watchlist.',
     captura_pendiente_guardada: 'Precio guardado.', url_invalida: 'La dirección debe empezar con https://',
     sin_permiso_aviso: 'Sin permiso del sitio no se puede leer el precio. Acepta el permiso para continuar.',
+    permiso_en_pestana: 'Se abrió una pestaña para conceder el permiso del sitio. Acéptalo allí y vuelve aquí.',
     sin_respuesta: 'La extensión no respondió. Intenta de nuevo.', error_generico: 'Ocurrió un error.',
     filtro_limpio: '', reglas_ok: 'Reglas guardadas.', webhook_ok: 'Webhook guardado.',
     sync_ok: 'Archivo leído: {n} producto(s).', sync_error: 'No se pudo leer ese archivo.',
@@ -161,6 +162,7 @@ const I18N = {
     guardado_ok: 'Saved to your watchlist.', ya_existe: 'That link was already in your watchlist.',
     captura_pendiente_guardada: 'Price saved.', url_invalida: 'The address must start with https://',
     sin_permiso_aviso: 'Without site permission the price cannot be read. Accept the permission to continue.',
+    permiso_en_pestana: 'A tab opened to grant site access. Accept it there and come back here.',
     sin_respuesta: 'The extension did not respond. Try again.', error_generico: 'Something went wrong.',
     filtro_limpio: '', reglas_ok: 'Rules saved.', webhook_ok: 'Webhook saved.',
     sync_ok: 'File read: {n} product(s).', sync_error: 'That file could not be read.',
@@ -1075,25 +1077,30 @@ function mostrarFusion(origen, coincidencia) {
 }
 
 // Guarda un producto nuevo o una tienda extra. Pide el permiso del sitio dentro del propio gesto del usuario.
+// Pide el permiso de un sitio desde una pestaña de la extensión (ver permiso.js).
+// Devuelve true si el permiso ya existe. Si no, guarda la acción pendiente, abre la pestaña y devuelve false.
+async function permisoOPestana(origen, mensaje) {
+  const existe = await chrome.permissions.contains({ origins: [`${origen}/*`] }).catch(() => false);
+  if (existe) return true;
+  await chrome.storage.session.set({ permisoPendiente: { origen, mensaje } });
+  await chrome.tabs.create({ url: chrome.runtime.getURL(`permiso.html?origen=${encodeURIComponent(origen)}`) });
+  return false;
+}
+
 async function guardarNuevo({ url, anclajes = [], campos, vincularA = null, clave = null }) {
   const origen = urlOrigen(url);
   if (!origen) {
     aviso(T('url_invalida'), 'error');
     return;
   }
-  let permitido = false;
-  try {
-    permitido = await chrome.permissions.request({ origins: [`${origen}/*`] });
-  } catch {
-    permitido = false;
-  }
-  if (!permitido) {
-    aviso(T('sin_permiso_aviso'), 'error');
+  const mensaje = vincularA
+    ? { tipo: 'agregar-tienda', id: vincularA, url, anclajes }
+    : { tipo: 'agregar', datos: { url, anclajes, ...campos } };
+  if (!(await permisoOPestana(origen, mensaje))) {
+    aviso(T('permiso_en_pestana'));
     return;
   }
-  const respuesta = vincularA
-    ? await enviar({ tipo: 'agregar-tienda', id: vincularA, url, anclajes })
-    : await enviar({ tipo: 'agregar', datos: { url, anclajes, ...campos } });
+  const respuesta = await enviar(mensaje);
   if (!respuesta.ok) {
     aviso(respuesta.motivo, 'error');
     return;
@@ -1383,9 +1390,8 @@ function conectarEventos() {
         aviso(T('url_invalida'), 'error');
         return;
       }
-      const permitido = await chrome.permissions.request({ origins: [`${origen}/*`] }).catch(() => false);
-      if (!permitido) {
-        aviso(T('sin_permiso_aviso'), 'error');
+      if (!(await permisoOPestana(origen, { tipo: 'ajustes', cambios: { webhook: url } }))) {
+        aviso(T('permiso_en_pestana'));
         return;
       }
     }
@@ -1404,9 +1410,8 @@ function conectarEventos() {
       mostrarEstadoSync(T('url_invalida'), 'error');
       return;
     }
-    const permitido = await chrome.permissions.request({ origins: [`${origen}/*`] }).catch(() => false);
-    if (!permitido) {
-      mostrarEstadoSync(T('sin_permiso_aviso'), 'error');
+    if (!(await permisoOPestana(origen, null))) {
+      mostrarEstadoSync(T('permiso_en_pestana'));
       return;
     }
     try {
