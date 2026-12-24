@@ -1,31 +1,65 @@
 # Política de privacidad: Price Signal
 
-Última actualización: 23 de diciembre de 2026.
+Última actualización: 24 de diciembre de 2026. Versión de la extensión: 3.0.0.
 
-**Price Signal** es una extensión de Chrome que muestra el precio y el historial de productos, te deja seguir productos por enlace y avisa cuando bajan a tu precio objetivo.
+**Price Signal** es una extensión de Chrome que muestra el precio y el historial de los productos que tú sigues, y te avisa cuando bajan a tu precio objetivo. Funciona en tu navegador: no tiene cuentas, no tiene servidores propios y no envía tus datos a nadie.
 
-## Datos que maneja
+## Resumen
 
-- **No recopilamos datos personales.** No pedimos nombre, correo, cuenta ni historial de navegación, y no tenemos servidores que guarden tu información.
-- **Lista publicada e historial:** la extensión descarga dos archivos públicos del proyecto desde GitHub: `precios.json` (precios actuales) e `historial.json` (registro de precios por revisión).
-- **Productos que sigues:** guardamos el enlace de cada producto, su precio, tu precio objetivo, las etiquetas que le pongas y su historial de precios, solo en tu navegador.
-- **Lectura de páginas:** para los productos que sigues, la extensión abre la página de la tienda en una pestaña en segundo plano, lee el precio y cierra la pestaña. Se usa tu propia sesión del navegador para ver la página como la ves tú. No enviamos nada de esa lectura a terceros.
-- **Captura de precio:** solo cuando pulsas "Capturar precio en la página", la extensión lee el elemento en el que haces clic en esa página. Al elegir el precio se guarda también una vista previa pequeña (imagen JPEG) de esa zona de la página, solo en tu navegador, para reconocer el producto. Chrome la genera con la pestaña visible; si no puede, el producto se guarda sin vista previa.
-- **Ofertas sin leer:** para mostrar el número en el ícono, la extensión guarda en tu navegador el precio de cada oferta que ya abriste.
-- **Avisos (opcionales):** el proyecto puede enviar avisos de ofertas por Telegram o a un webhook configurado por su administrador. Esos avisos contienen nombres y precios de productos, no datos tuyos.
-- **Exportar CSV:** genera un archivo en tu computadora con tus productos y precios. La extensión no lo envía a ningún lugar.
-- **Respaldo:** "Guardar respaldo" crea un archivo JSON con tus productos seguidos (enlaces, precios, historial y vista previa) en tu computadora. "Cargar respaldo" lee un archivo que tú eliges desde tu computadora. La extensión no envía estos archivos a ningún lugar.
+- No pedimos nombre, correo, contraseña ni cuenta.
+- No hay analítica, publicidad ni seguimiento.
+- Tus productos, su historial y tus ajustes se guardan solo en tu navegador.
+- La extensión solo se conecta a tiendas (para leer precios) y, si tú lo configuras, a un webhook o a una dirección de sincronización que tú indiques.
+
+## Datos que se guardan en tu navegador
+
+- **Productos que sigues:** nombre, enlaces a las tiendas, precio actual, historial de precios, tu precio objetivo, costo de envío e impuestos, etiquetas y palabras clave que tú escribas, y la dirección de la imagen del producto que publica la tienda.
+- **Ajustes:** frecuencia de revisión, umbral de caída, tema, idioma y las opciones de avisos. Se guardan con `chrome.storage.sync`: si tienes sesión iniciada en Chrome con sincronización activada, Chrome puede copiar estos ajustes (no tus productos) entre tus equipos.
+- **Datos temporales de sesión:** contadores de ofertas sin revisar, enlaces de las notificaciones y una captura de precio que dejaste a medias. Se borran al cerrar Chrome.
+
+Ningún dato se guarda fuera de tu navegador, salvo en los casos de la siguiente sección.
+
+## Datos que salen de tu navegador
+
+- **Lectura de tiendas:** para revisar un producto, la extensión pide la página de la tienda, lee el precio y el nombre, y guarda el resultado. Esta lectura no envía tus cookies ni tu sesión. Si la tienda pide verificación (por ejemplo, un captcha), la extensión no la resuelve: el producto queda marcado como bloqueado. Si una lectura directa no basta (por ejemplo, porque la página muestra el precio con JavaScript), y tienes activada la opción "Leer páginas con JavaScript en ventana minimizada" en Ajustes (activada por defecto), la extensión abre una ventana minimizada con la página de la tienda. En ese caso la página se carga con tu sesión normal del navegador, como si la visitaras tú. Puedes desactivar esa opción; entonces la extensión no abre ventanas. Solo se lee la página del producto que sigues.
+- **robots.txt:** antes de leer una tienda, la extensión consulta su archivo `robots.txt` y respeta sus reglas.
+- **Imagen del producto:** al mostrar un producto, tu navegador carga la imagen desde la tienda, por lo que la tienda puede ver esa solicitud como cualquier visita a su sitio.
+- **Webhook (opcional):** si configuras una dirección `https` en Ajustes, la extensión envía un aviso en formato JSON cuando hay una alerta de precio. Ese aviso contiene el nombre del producto, su precio y moneda, el enlace de la tienda con el precio más bajo, el texto de la alerta y la hora. No incluye datos de tu cuenta ni de tu navegador. Solo se envía si concediste permiso a ese sitio.
+- **Sincronización (opcional):** al pulsar "Probar" junto a la dirección de sincronización, la extensión lee esa dirección una vez para comprobar que responde. Esa dirección no se usa para nada más en esta versión.
+- **Búsquedas:** si usas los botones de búsqueda en otras tiendas, la extensión abre una pestaña nueva con la búsqueda en ese sitio. Esa pestaña se rige por la política de ese sitio.
+
+Price Signal no envía tus productos, tu historial ni tus ajustes a ningún servidor de la extensión.
+
+## Captura de precio
+
+Solo cuando pulsas "Capturar precio en la página", la extensión lee el elemento en el que haces clic, junto con su texto y una referencia para encontrarlo después. No toma capturas de pantalla ni guarda imágenes de la página.
+
+## Exportar y respaldar
+
+- **Exportar CSV:** crea un archivo en tu computadora con tus productos y precios. La extensión no lo envía a ningún lugar.
+- **Guardar respaldo:** crea un archivo JSON con tus productos seguidos y su historial en tu computadora. La extensión no lo envía a ningún lugar.
+- **Cargar respaldo:** lee un archivo que tú eliges desde tu computadora.
+
+Estos archivos quedan bajo tu control. Si los compartes, es tu decisión.
 
 ## Permisos
 
-- **Notificaciones:** avisarte cuando un producto baja, entra en oferta o llega a su mínimo histórico.
-- **Almacenamiento y alarmas:** guardar tus productos y revisarlos con la frecuencia que elijas en Ajustes (de cada hora a cada 5 días, o solo cuando lo pidas) mientras Chrome está abierto.
-- **Notificaciones:** puedes apagar los avisos de Chrome en Ajustes. Los avisos de Telegram o webhook, si existen, no dependen de ese interruptor.
-- **Pestaña activa y scripting:** solo cuando pulsas "Capturar precio en la página" o "Usar pestaña actual", para leer el precio que señalas.
-- **raw.githubusercontent.com:** descargar la lista publicada y el historial.
-- **Acceso a sitios de tiendas (opcional):** Chrome te pide permiso para cada tienda cuando sigues un producto o capturas un precio de ella. Sin ese permiso la extensión no lee esa página.
+- **storage:** guardar tus productos, historial y ajustes en tu navegador.
+- **alarms:** revisar los productos con la frecuencia que elijas, mientras Chrome está abierto.
+- **notifications:** avisarte cuando un producto baja, entra en oferta o llega a su mínimo. Puedes apagar estos avisos desde Chrome.
+- **activeTab y scripting:** solo cuando pulsas "Capturar precio en la página", para leer el elemento que señalas en la pestaña actual.
+- **offscreen:** leer el HTML de una página en un documento oculto de la extensión, sin abrir ninguna ventana.
+- **Acceso a sitios (opcional):** Chrome te pide permiso para cada tienda o webhook cuando sigues un producto, capturas un precio o configuras un webhook. Sin ese permiso, la extensión no se conecta a ese sitio.
 
-Puedes borrar todo desde Ajustes > Borrar productos seguidos, o desde los datos de la extensión en `chrome://extensions`.
+## Tus opciones
+
+- **Borrar un producto:** en su ficha, usa "Eliminar". Se borra junto con su historial.
+- **Borrar todo:** desinstala la extensión desde `chrome://extensions`. Chrome elimina sus datos guardados en tu navegador.
+- **Dejar de compartir con el webhook o la sincronización:** borra la dirección en Ajustes. Así la extensión deja de enviar esos avisos o de leer esa dirección.
+
+## Cambios frente a versiones anteriores
+
+La versión 3.0.0 no descarga listas de productos desde GitHub, no envía avisos a Telegram y no hace búsquedas de productos por su cuenta. Si usabas una versión anterior, la política de esa versión ya no aplica a esta.
 
 ## Contacto
 
