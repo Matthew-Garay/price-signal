@@ -70,6 +70,15 @@
           "sin_stock": false,
           "error": false,
           "anomalo": false
+        },
+        {
+          "t": "2026-12-26T00:49:19Z",
+          "precio": null,
+          "tienda": null,
+          "url": null,
+          "sin_stock": false,
+          "error": false,
+          "anomalo": false
         }
       ],
       "ultimo_aviso_precio": null,
@@ -140,6 +149,15 @@
         },
         {
           "t": "2026-12-25T18:13:19Z",
+          "precio": null,
+          "tienda": null,
+          "url": null,
+          "sin_stock": false,
+          "error": false,
+          "anomalo": false
+        },
+        {
+          "t": "2026-12-26T00:49:19Z",
           "precio": null,
           "tienda": null,
           "url": null,
@@ -222,6 +240,15 @@
           "sin_stock": false,
           "error": false,
           "anomalo": false
+        },
+        {
+          "t": "2026-12-26T00:49:19Z",
+          "precio": null,
+          "tienda": null,
+          "url": null,
+          "sin_stock": false,
+          "error": false,
+          "anomalo": false
         }
       ],
       "ultimo_aviso_precio": null,
@@ -229,5 +256,5 @@
       "objetivo": 2800
     }
   },
-  "actualizado_utc": "2026-12-25T18:13:19Z"
+  "actualizado_utc": "2026-12-26T00:49:19Z"
 }
