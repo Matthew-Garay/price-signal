@@ -31,6 +31,14 @@ test('parser: formatos de precio por moneda', () => {
   assert.equal(minor(4699, 'MXN'), 469900);
 });
 
+// Casos heredados de la extensión anterior (alertas-precios): miles con puntos y texto elegido a mano.
+test('parser: precio dentro de un texto elegido a mano', () => {
+  assert.equal(minor('1.000.000', 'MXN'), 100000000);
+  assert.equal(minor('Precio: $1,299.00 MXN'), 129900);
+  assert.equal(minor('\n  $ 849\n  IVA incluido 16%', 'MXN'), 84900);
+  assert.equal(monto('gratis'), null);
+});
+
 test('parser: cuotas, ahorros y textos sin precio no se leen como precio', () => {
   assert.equal(monto('12x $399'), null);
   assert.equal(monto('Ahorras $500'), null);
