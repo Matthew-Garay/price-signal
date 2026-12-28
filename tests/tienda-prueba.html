@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Price Signal · pruebas de extracción en navegador</title>
+<style>
+  :root {
+    --fondo: #f3f0e8;
+    --superficie: #fbf9f4;
+    --linea: #d9d3c4;
+    --tinta: #1d1f1a;
+    --tenue: #6b6a60;
+    --acento: #1f6b4a;
+    --error: #a4412b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px;
+    background: var(--fondo);
+    color: var(--tinta);
+    font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  h1 { margin: 0 0 4px; font: 600 24px/1.2 Georgia, serif; }
+  h2 { margin: 32px 0 12px; font: 600 18px/1.3 Georgia, serif; }
+  .intro { max-width: 72ch; margin: 0 0 20px; color: var(--tenue); }
+  code { font-size: 13px; }
+  #estado { margin: 0 0 12px; font-weight: 600; }
+  #estado[data-estado="ok"] { color: var(--acento); }
+  #estado[data-estado="fallo"] { color: var(--error); }
+  button {
+    padding: 6px 14px;
+    border: 1px solid var(--tinta);
+    background: var(--tinta);
+    color: var(--superficie);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: progress; }
+  table {
+    width: 100%;
+    margin-top: 16px;
+    border-collapse: collapse;
+    background: var(--superficie);
+    border: 1px solid var(--linea);
+  }
+  th, td {
+    padding: 8px 12px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--linea);
+  }
+  th {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--tenue);
+  }
+  td.obtenido { font-variant-numeric: tabular-nums; word-break: break-word; }
+  .pasa { color: var(--acento); font-weight: 600; }
+  .falla { color: var(--error); font-weight: 600; }
+  #escenarios {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+  .escenario {
+    margin: 0;
+    padding: 8px;
+    background: var(--superficie);
+    border: 1px solid var(--linea);
+  }
+  .escenario figcaption { margin-bottom: 6px; font-size: 13px; color: var(--tenue); }
+  .escenario iframe {
+    display: block;
+    width: 100%;
+    height: 130px;
+    border: 1px solid var(--linea);
+    background: #fff;
+  }
+</style>
+<script>
+  // Sin módulos (file://) no hay nada que ejecutar: se avisa en la página.
+  if (location.protocol === 'file:') {
+    document.addEventListener('DOMContentLoaded', () => {
+      const aviso = document.getElementById('estado');
+      aviso.dataset.estado = 'fallo';
+      aviso.textContent = 'Esta página necesita servidor HTTP. Desde la raíz del proyecto ejecuta: python -m http.server 8000 y abre http://localhost:8000/tests/tienda-prueba.html';
+    });
+  }
+</script>
+</head>
+<body>
+<h1>Pruebas de extracción en navegador</h1>
+<p class="intro">
+  Cada escenario es una página real dentro de un marco. La cascada de extracción de la extensión
+  (<code>extraccion/cascada.js</code>) la lee y el resultado se compara con lo que debe pasar.
+  Los importes van en unidad mínima (centavos o el equivalente a la moneda). Las llamadas a la IA se simulan:
+  ningún escenario sale a internet.
+</p>
+<p id="estado" data-estado="pendiente" role="status">Ejecutando…</p>
+<button id="repetir" type="button" disabled>Ejecutar otra vez</button>
+
+<table>
+  <thead>
+    <tr><th>Escenario</th><th>Debe pasar</th><th>Obtenido</th><th>Estado</th></tr>
+  </thead>
+  <tbody id="filas"></tbody>
+</table>
+
+<h2>Páginas de prueba</h2>
+<div id="escenarios"></div>
+
+<script type="module">
+import { extraerPrecio, MOTIVO_BLOQUEO, MOTIVO_SIN_PRECIO } from '../extension-chrome/extraccion/cascada.js';
+
+const CLAVE_FALSA = 'sk-ant-prueba-sin-red-0000000001';
+const MODELO = 'claude-haiku-5-5';
+const URL_IA = 'https://api.anthropic.com/v1/messages';
+
+// Índice de la línea de la lista de fragmentos que contiene el texto dado (la lista va como "n: texto").
+function indiceDe(cuerpo, texto) {
+  const linea = cuerpo.messages[0].content.split('\n').find((l) => /^\d+: /.test(l) && l.includes(texto));
+  return linea ? Number(linea.split(':')[0]) : -2;
+}
+
+// fetch falso para la API de IA. Registra cada llamada y devuelve el texto que indique el escenario.
+function fetchFalsoIa(responder, registro) {
+  return async (url, init) => {
+    registro.push({ url: String(url), cabeceras: init?.headers ?? {}, cuerpo: JSON.parse(init.body) });
+    const texto = responder(JSON.parse(init.body));
+    return new Response(JSON.stringify({ content: [{ type: 'text', text: texto }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+}
+
+const JSON_LD = (objeto) => `<script type="application/ld+json">${JSON.stringify(objeto)}<\/script>`;
+const PRODUCTO = (nombre, precio, disponibilidad = 'InStock', moneda = 'MXN') => ({
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: nombre,
+  offers: { '@type': 'Offer', price: precio, priceCurrency: moneda, availability: `https://schema.org/${disponibilidad}` },
+});
+
+const ESCENARIOS = [
+  {
+    id: 'json-ld-visible',
+    nombre: 'JSON-LD con precio visible',
+    debe: '129900 MXN desde JSON-LD, nivel json-ld, validado',
+    html: `${JSON_LD(PRODUCTO('Cafetera Express', '1299.00'))}<h1>Cafetera Express</h1><p>Precio: $1,299.00</p>`,
+    verificar: (r) => r.ok && r.precio.minor === 129900 && r.precio.moneda === 'MXN' && r.nivel === 'json-ld' && r.validado === true,
+  },
+  {
+    id: 'json-ld-agotado',
+    nombre: 'JSON-LD dice agotado',
+    debe: 'Sin stock (-1) y disponible false',
+    html: `${JSON_LD(PRODUCTO('Tenis Runner', '899.00', 'OutOfStock'))}<h1>Tenis Runner</h1><p>Agotado</p>`,
+    verificar: (r) => r.ok && r.precio.minor === -1 && r.disponible === false,
+  },
+  {
+    id: 'json-ld-distinto-al-visible',
+    nombre: 'JSON-LD que no coincide con lo visible',
+    debe: 'Gana el precio visible (59900, nivel comun); el JSON-LD de 49900 no aparece en la página',
+    html: `${JSON_LD(PRODUCTO('Mochila', '499.00'))}<h1>Mochila</h1><p class="precio-visible">$599.00</p>`,
+    verificar: (r) => r.ok && r.precio.minor === 59900 && r.nivel === 'comun' && r.validado === true,
+  },
+  {
+    id: 'json-ld-sin-validar',
+    nombre: 'JSON-LD sin texto visible como último recurso',
+    debe: 'Se usa el JSON-LD (49900) con validado false, porque no hay nada visible',
+    html: `${JSON_LD(PRODUCTO('Mochila', '499.00'))}<h1>Mochila</h1>`,
+    verificar: (r) => r.ok && r.precio.minor === 49900 && r.nivel === 'json-ld' && r.validado === false,
+  },
+  {
+    id: 'json-ld-roto-y-graph',
+    nombre: 'JSON-LD roto y @graph',
+    debe: 'Ignora el bloque roto y encuentra el Product dentro de @graph (25000)',
+    html: `<script type="application/ld+json">{roto<\/script>${JSON_LD({
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebPage', name: 'Inicio' },
+        { '@type': 'Product', name: 'Bocina', offers: { '@type': 'Offer', price: '250', priceCurrency: 'MXN' } },
+      ],
+    })}<p>Bocina Bluetooth: $250.00</p>`,
+    verificar: (r) => r.ok && r.precio.minor === 25000 && r.nivel === 'json-ld',
+  },
+  {
+    id: 'microdatos',
+    nombre: 'Microdatos (itemprop)',
+    debe: '84550 desde microdatos',
+    html: '<div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Tenis Runner</h1><meta itemprop="priceCurrency" content="MXN"><span itemprop="price" content="845.50">$845.50</span></div>',
+    verificar: (r) => r.ok && r.precio.minor === 84550 && r.nivel === 'microdatos',
+  },
+  {
+    id: 'opengraph',
+    nombre: 'OpenGraph (product:price)',
+    debe: '35000 desde OpenGraph, validado contra el texto',
+    cabeza: '<meta property="product:price:amount" content="350"><meta property="product:price:currency" content="MXN">',
+    html: '<h1>Libreta</h1><p>Precio: $350.00</p>',
+    verificar: (r) => r.ok && r.precio.minor === 35000 && r.nivel === 'opengraph',
+  },
+  {
+    id: 'comun-ignora-tachado',
+    nombre: 'Selector común ignora lo tachado',
+    debe: '79900 (el $999 tachado no cuenta)',
+    html: '<div class="price"><del>$999.00</del> <span>$799.00</span></div>',
+    verificar: (r) => r.ok && r.precio.minor === 79900 && r.nivel === 'comun',
+  },
+  {
+    id: 'comun-ignora-cuota',
+    nombre: 'Selector común ignora cuotas',
+    debe: '109900 (la cuota "12 MSI de $199" se descarta)',
+    html: '<div class="price">12 MSI de $199.00</div><div class="price">$1,099.00</div>',
+    verificar: (r) => r.ok && r.precio.minor === 109900 && r.nivel === 'comun',
+  },
+  {
+    id: 'ancla-css',
+    nombre: 'Ancla elegido por el usuario (CSS)',
+    debe: '45000 del ancla, aunque haya otro precio común en la página',
+    html: '<p class="price">$500.00</p><p id="precio-final">$450.00</p>',
+    opciones: { anclajes: [{ selector: '#precio-final', shadow: [], etiqueta: 'Precio final', moneda: 'MXN' }] },
+    verificar: (r) => r.ok && r.precio.minor === 45000 && r.nivel === 'anclaje',
+  },
+  {
+    id: 'ancla-shadow-dom',
+    nombre: 'Ancla dentro de Shadow DOM',
+    debe: '25000 desde el shadow root abierto (gana al $900 común)',
+    html: '<div id="tarjeta"></div><p class="price">$900.00</p>',
+    preparar: (documento) => {
+      documento.getElementById('tarjeta').attachShadow({ mode: 'open' }).innerHTML = '<span class="precio">$250.00</span>';
+    },
+    opciones: { anclajes: [{ selector: '.precio', shadow: ['#tarjeta'], moneda: 'MXN' }] },
+    verificar: (r) => r.ok && r.precio.minor === 25000 && r.nivel === 'anclaje',
+  },
+  {
+    id: 'ancla-perdido',
+    nombre: 'Ancla que ya no existe',
+    debe: '62000 desde los selectores comunes',
+    html: '<p class="price">$620.00</p>',
+    opciones: { anclajes: [{ selector: '#precio-viejo', shadow: [], moneda: 'MXN' }] },
+    verificar: (r) => r.ok && r.precio.minor === 62000 && r.nivel === 'comun',
+  },
+  {
+    id: 'bloqueo-captcha',
+    nombre: 'Página de verificación',
+    debe: 'Sin precio, bloqueado true y el motivo de bloqueo (aunque haya un $999 visible)',
+    titulo: 'Just a moment...',
+    html: '<h1>Verifica que eres humano</h1><p class="price">$999.00</p>',
+    verificar: (r) => !r.ok && r.bloqueado === true && r.motivo === MOTIVO_BLOQUEO,
+  },
+  {
+    id: 'captcha-con-json-ld',
+    nombre: 'Mención de captcha con datos del producto',
+    debe: '15000 desde JSON-LD: con datos estructurados no se considera bloqueada',
+    html: `${JSON_LD(PRODUCTO('Audífonos', '150.00'))}<h1>Audífonos</h1><p>Precio: $150.00</p><footer>Protegido por captcha de la tienda</footer>`,
+    verificar: (r) => r.ok && r.precio.minor === 15000 && r.bloqueado === undefined,
+  },
+  {
+    id: 'sin-precio',
+    nombre: 'Página sin precio',
+    debe: 'Sin precio con el motivo de "no se encontró precio", sin bloqueo',
+    html: '<h1>Producto sin precio publicado</h1><p>Consulta disponibilidad en tienda</p>',
+    verificar: (r) => !r.ok && r.motivo === MOTIVO_SIN_PRECIO && !r.bloqueado,
+  },
+  {
+    id: 'referencia-cercana',
+    nombre: 'Varios precios: gana el más cercano a la referencia',
+    debe: '90000, el más cercano a 85000 (el último precio conocido)',
+    html: '<p class="price">$1,000.00</p><p class="price">$900.00</p>',
+    opciones: { referencia: 85000 },
+    verificar: (r) => r.ok && r.precio.minor === 90000,
+  },
+  {
+    id: 'ia-elige-indice',
+    nombre: 'IA elige un índice de la lista',
+    debe: '125000 (la IA responde el índice de "$1,250.00"); una sola llamada con la clave',
+    html: '<h1>Cafetera</h1><p>Oferta especial: $1,250.00 hoy</p><p>Envío: $99.00</p>',
+    opciones: { ia: { clave: CLAVE_FALSA, modelo: MODELO } },
+    ia: (cuerpo) => JSON.stringify({ indice: indiceDe(cuerpo, '1,250') }),
+    verificar: (r, { llamadas }) => r.ok && r.precio.minor === 125000
+      && llamadas.length === 1 && llamadas[0].url === URL_IA && llamadas[0].cabeceras['x-api-key'] === CLAVE_FALSA,
+  },
+  {
+    id: 'ia-indice-fuera-de-lista',
+    nombre: 'IA responde un índice que no existe',
+    debe: 'Sin precio: el índice 99 no está en la lista, así que no se acepta',
+    html: '<h1>Cafetera</h1><p>Oferta especial: $1,250.00 hoy</p><p>Envío: $99.00</p>',
+    opciones: { ia: { clave: CLAVE_FALSA, modelo: MODELO } },
+    ia: () => '{"indice": 99}',
+    verificar: (r, { llamadas }) => !r.ok && r.motivo === MOTIVO_SIN_PRECIO
+      && /no está en la lista/.test(r.detalle ?? '') && llamadas.length === 1,
+  },
+  {
+    id: 'ia-apagada-no-llama',
+    nombre: 'IA apagada: no hay llamadas',
+    debe: 'Sin precio y cero llamadas a la red',
+    html: '<h1>Cafetera</h1><p>Oferta especial: $1,250.00 hoy</p>',
+    verificar: (r, { llamadas }) => !r.ok && r.motivo === MOTIVO_SIN_PRECIO && llamadas.length === 0,
+  },
+];
+
+const filas = document.getElementById('filas');
+const estado = document.getElementById('estado');
+const contenedor = document.getElementById('escenarios');
+const boton = document.getElementById('repetir');
+
+function cargarPagina(escenario) {
+  const figura = document.createElement('figure');
+  figura.className = 'escenario';
+  const pie = document.createElement('figcaption');
+  pie.textContent = escenario.nombre;
+  const marco = document.createElement('iframe');
+  marco.title = escenario.nombre;
+  figura.append(pie, marco);
+  contenedor.append(figura);
+  const listo = new Promise((resolver) => marco.addEventListener('load', resolver, { once: true }));
+  marco.srcdoc = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escenario.titulo ?? 'Tienda de prueba'}</title>${escenario.cabeza ?? ''}</head><body>${escenario.html}</body></html>`;
+  return listo.then(() => marco.contentDocument);
+}
+
+function describir(r) {
+  if (!r) return 'sin resultado';
+  if (!r.ok) return `sin precio: ${r.motivo}${r.bloqueado ? ' (bloqueado)' : ''}${r.detalle ? ` · ${r.detalle}` : ''}`;
+  const valor = r.precio.minor === -1 ? 'sin stock (-1)' : `${r.precio.minor} ${r.precio.moneda ?? 'sin moneda'}`;
+  return `${valor} · nivel ${r.nivel ?? '—'} · validado ${r.validado}${r.disponible === null || r.disponible === undefined ? '' : ` · disponible ${r.disponible}`}`;
+}
+
+async function ejecutar(escenario) {
+  const llamadas = [];
+  const fetchOriginal = globalThis.fetch;
+  // Sin respuesta simulada, cualquier llamada de red es un fallo: la prueba nunca debe salir a internet.
+  globalThis.fetch = escenario.ia
+    ? fetchFalsoIa(escenario.ia, llamadas)
+    : async (url) => {
+      throw new Error(`llamada de red no esperada: ${url}`);
+    };
+  try {
+    const documento = await cargarPagina(escenario);
+    escenario.preparar?.(documento);
+    const r = await extraerPrecio(documento, escenario.opciones ?? {});
+    const ok = escenario.verificar(r, { llamadas });
+    return { escenario, ok, obtenido: describir(r), llamadas: llamadas.length };
+  } catch (error) {
+    return { escenario, ok: false, obtenido: `error: ${error.message}`, llamadas: llamadas.length };
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
+}
+
+function pintarFila({ escenario, ok, obtenido, llamadas }) {
+  const fila = document.createElement('tr');
+  const celdas = [
+    escenario.nombre,
+    escenario.debe,
+    llamadas ? `${obtenido} · llamadas a la IA: ${llamadas}` : obtenido,
+    ok ? 'PASA' : 'FALLA',
+  ];
+  celdas.forEach((texto, indice) => {
+    const celda = document.createElement('td');
+    celda.textContent = texto;
+    if (indice === 2) celda.className = 'obtenido';
+    if (indice === 3) celda.className = ok ? 'pasa' : 'falla';
+    fila.append(celda);
+  });
+  filas.append(fila);
+}
+
+async function correrTodo() {
+  boton.disabled = true;
+  document.body.dataset.listo = 'false';
+  filas.replaceChildren();
+  contenedor.replaceChildren();
+  estado.dataset.estado = 'pendiente';
+  estado.textContent = 'Ejecutando…';
+
+  const resultados = [];
+  for (const escenario of ESCENARIOS) {
+    const resultado = await ejecutar(escenario);
+    resultados.push(resultado);
+    pintarFila(resultado);
+  }
+
+  const pasan = resultados.filter((r) => r.ok).length;
+  const total = resultados.length;
+  estado.dataset.estado = pasan === total ? 'ok' : 'fallo';
+  estado.textContent = pasan === total
+    ? `Todo pasa: ${pasan} de ${total} escenarios.`
+    : `Fallan ${total - pasan} de ${total} escenarios.`;
+  window.__resultado = {
+    total,
+    pasan,
+    fallan: total - pasan,
+    escenarios: resultados.map((r) => ({ id: r.escenario.id, ok: r.ok, obtenido: r.obtenido })),
+  };
+  document.body.dataset.listo = 'true';
+  boton.disabled = false;
+}
+
+boton.addEventListener('click', correrTodo);
+correrTodo();
+</script>
+</body>
+</html>

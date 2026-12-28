@@ -535,5 +535,107 @@
   },
   "version_texto": {
     "message": "Price Signal {v}"
+  },
+  "aj_idioma_nota": {
+    "message": "El idioma sigue al de tu navegador."
+  },
+  "aj_umbral_rango": {
+    "message": "El aviso por caída va de 1 a 90 %."
+  },
+  "canales_titulo": {
+    "message": "Avisos fuera del navegador"
+  },
+  "canales_ayuda": {
+    "message": "Opcionales y apagados por defecto. Cada canal usa un servicio tuyo. Solo se envían avisos de precio."
+  },
+  "canales_secretos": {
+    "message": "Los tokens y claves se guardan en este navegador sin cifrar y no se envían a Price Signal."
+  },
+  "canal_navegador": {
+    "message": "Notificación de Chrome"
+  },
+  "canal_navegador_ayuda": {
+    "message": "Aparece en el escritorio. Viene encendida."
+  },
+  "canal_ntfy_ayuda": {
+    "message": "Notificaciones push con tu propio tema de ntfy."
+  },
+  "canal_telegram_ayuda": {
+    "message": "Mensajes de tu propio bot de Telegram."
+  },
+  "canal_apps_ayuda": {
+    "message": "Un correo o aviso desde tu propia aplicación web de Google Apps Script."
+  },
+  "canal_resend_ayuda": {
+    "message": "Correo con tu propia cuenta de Resend."
+  },
+  "canal_activo": {
+    "message": "Activo"
+  },
+  "canal_servidor": {
+    "message": "Servidor"
+  },
+  "canal_tema": {
+    "message": "Tema"
+  },
+  "canal_token": {
+    "message": "Token del bot"
+  },
+  "canal_chat": {
+    "message": "ID del chat"
+  },
+  "canal_url": {
+    "message": "URL de la aplicación web (termina en /exec)"
+  },
+  "canal_clave": {
+    "message": "Clave de API"
+  },
+  "canal_para": {
+    "message": "Enviar a"
+  },
+  "canal_remitente": {
+    "message": "Remitente"
+  },
+  "canal_probar": {
+    "message": "Probar"
+  },
+  "canal_guardar": {
+    "message": "Guardar avisos"
+  },
+  "canal_guardado": {
+    "message": "Avisos guardados."
+  },
+  "canal_invalido": {
+    "message": "Revisa los datos de {canal}. {motivo}"
+  },
+  "canal_prueba_ok": {
+    "message": "Prueba enviada por {canal}."
+  },
+  "canal_error": {
+    "message": "No se pudo enviar por {canal}: {motivo}"
+  },
+  "orden_label": {
+    "message": "Ordenar"
+  },
+  "pc_titulo": {
+    "message": "Elige el precio"
+  },
+  "pc_ayuda": {
+    "message": "Haz clic en el precio de contado. Puedes marcar hasta {max}. Esc guarda y cierra."
+  },
+  "pc_cancelar": {
+    "message": "Cancelar"
+  },
+  "pc_listo": {
+    "message": "Listo"
+  },
+  "pc_tachado": {
+    "message": "Ese precio está tachado. Elige el precio vigente."
+  },
+  "pc_cuota": {
+    "message": "Parece un monto de cuota o un ahorro. Elige el precio de contado."
+  },
+  "pc_limite": {
+    "message": "Puedes marcar hasta {max} precios."
   }
 }

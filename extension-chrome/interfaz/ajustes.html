@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Price Signal · Ajustes</title>
+  <link rel="stylesheet" href="ajustes.css">
+</head>
+<body>
+  <div class="pagina">
+    <header class="cabecera-pagina">
+      <div class="marca">
+        <img src="../icon.png" alt="" width="22" height="22">
+        <span class="marca-nombre" data-i18n="marca">Price Signal</span>
+      </div>
+    </header>
+
+    <h1 class="titulo-pagina" data-i18n="tab_ajustes">Ajustes</h1>
+
+    <!-- ================= PREFERENCIAS ================= -->
+    <section class="seccion" aria-labelledby="titulo-preferencias">
+      <h2 id="titulo-preferencias" data-i18n="aj_prefs">Preferencias</h2>
+      <div class="fila-ajuste">
+        <span class="etiqueta-ajuste" data-i18n="tema_label">Tema</span>
+        <div class="segmentado" role="group">
+          <button type="button" data-tema-opcion="claro" data-i18n="aj_tema_claro">Claro</button>
+          <button type="button" data-tema-opcion="oscuro" data-i18n="aj_tema_oscuro">Oscuro</button>
+        </div>
+      </div>
+      <p class="nota-pequena" data-i18n="aj_idioma_nota">El idioma sigue al de tu navegador.</p>
+    </section>
+
+    <!-- ================= REVISIÓN Y ALERTAS ================= -->
+    <section class="seccion" aria-labelledby="titulo-revision">
+      <h2 id="titulo-revision" data-i18n="aj_revision">Revisión y alertas</h2>
+
+      <div class="fila-ajuste">
+        <label class="etiqueta-ajuste" for="aj-intervalo" data-i18n="aj_frecuencia">Frecuencia de revisión</label>
+        <select id="aj-intervalo">
+          <option value="60" data-i18n="int_1h">Cada 1 h</option>
+          <option value="180" data-i18n="int_3h">Cada 3 h</option>
+          <option value="360" data-i18n="int_6h">Cada 6 h</option>
+          <option value="720" data-i18n="int_12h">Cada 12 h</option>
+          <option value="1440" data-i18n="int_24h">Cada 24 h</option>
+          <option value="4320" data-i18n="int_3d">Cada 3 días</option>
+          <option value="7200" data-i18n="int_5d">Cada 5 días</option>
+        </select>
+      </div>
+
+      <div class="fila-ajuste">
+        <label class="etiqueta-ajuste" for="aj-rearme" data-i18n="aj_rearme">Volver a avisar</label>
+        <select id="aj-rearme">
+          <option value="0" data-i18n="rearme_una">Una vez</option>
+          <option value="60" data-i18n="rearme_1h">Cada 1 h</option>
+          <option value="360" data-i18n="rearme_6h">Cada 6 h</option>
+          <option value="1440" data-i18n="rearme_24h">Cada 24 h</option>
+        </select>
+      </div>
+
+      <div class="fila-ajuste">
+        <label class="etiqueta-ajuste" for="aj-umbral" data-i18n="aj_umbral">Aviso por caída (%)</label>
+        <input id="aj-umbral" type="number" min="1" max="90" step="1" inputmode="numeric">
+      </div>
+
+      <div class="fila-ajuste">
+        <label class="etiqueta-ajuste" for="aj-moneda" data-i18n="aj_moneda">Mostrar también en</label>
+        <select id="aj-moneda"></select>
+      </div>
+      <p class="nota-pequena" data-i18n="aj_tasas_nota">Tasas de cambio: Rates By Exchange Rate API (open.er-api.com), actualizadas cada 24 h.</p>
+
+      <div class="interruptores">
+        <label class="fila-interruptor">
+          <input id="aj-aviso-cambio" type="checkbox">
+          <span data-i18n="aj_aviso_cambio">Avisar cuando el precio cambie (cualquier cambio)</span>
+        </label>
+        <label class="fila-interruptor">
+          <input id="aj-escalar" type="checkbox">
+          <span data-i18n="aj_escalar">Leer páginas con JavaScript en ventana minimizada (Sticky Window)</span>
+        </label>
+        <label class="fila-interruptor">
+          <input id="aj-leer-vistas" type="checkbox">
+          <span data-i18n="aj_leer_vistas">Leer el precio al abrir la página de una tienda que sigues</span>
+        </label>
+        <label class="fila-interruptor">
+          <input id="aj-sugerir" type="checkbox">
+          <span data-i18n="aj_sugerir">Sugerir productos que sigues al visitar otras tiendas</span>
+        </label>
+      </div>
+
+      <div class="acciones-seccion">
+        <button type="button" class="boton primario" id="aj-guardar" data-i18n="aj_guardar">Guardar reglas</button>
+      </div>
+    </section>
+
+    <!-- ================= AVISOS FUERA DEL NAVEGADOR ================= -->
+    <section class="seccion" aria-labelledby="titulo-canales">
+      <h2 id="titulo-canales" data-i18n="canales_titulo">Avisos fuera del navegador</h2>
+      <p class="nota-pequena" data-i18n="canales_ayuda">Opcionales y apagados por defecto. Cada canal usa un servicio tuyo. Solo se envían avisos de precio.</p>
+      <p class="nota-pequena nota-aviso" data-i18n="canales_secretos">Los tokens y claves se guardan en este navegador sin cifrar y no se envían a Price Signal.</p>
+
+      <div class="canal" data-canal="navegador">
+        <div class="canal-cabecera">
+          <div class="canal-texto">
+            <h3 data-i18n="canal_navegador">Notificación de Chrome</h3>
+            <p class="nota-pequena" data-i18n="canal_navegador_ayuda">Aparece en el escritorio. Viene encendida.</p>
+          </div>
+          <label class="interruptor-canal">
+            <input type="checkbox" data-campo="activo">
+            <span data-i18n="canal_activo">Activo</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="canal" data-canal="ntfy">
+        <div class="canal-cabecera">
+          <div class="canal-texto">
+            <h3>ntfy</h3>
+            <p class="nota-pequena" data-i18n="canal_ntfy_ayuda">Notificaciones push con tu propio tema de ntfy.</p>
+          </div>
+          <label class="interruptor-canal">
+            <input type="checkbox" data-campo="activo">
+            <span data-i18n="canal_activo">Activo</span>
+          </label>
+        </div>
+        <div class="canal-campos">
+          <label>
+            <span data-i18n="canal_servidor">Servidor</span>
+            <input type="url" data-campo="servidor" maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://ntfy.sh">
+          </label>
+          <label>
+            <span data-i18n="canal_tema">Tema</span>
+            <input type="text" data-campo="tema" maxlength="64" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="canal-acciones">
+          <button type="button" class="boton pequeno" data-probar="ntfy" data-i18n="canal_probar">Probar</button>
+        </div>
+      </div>
+
+      <div class="canal" data-canal="telegram">
+        <div class="canal-cabecera">
+          <div class="canal-texto">
+            <h3>Telegram</h3>
+            <p class="nota-pequena" data-i18n="canal_telegram_ayuda">Mensajes de tu propio bot de Telegram.</p>
+          </div>
+          <label class="interruptor-canal">
+            <input type="checkbox" data-campo="activo">
+            <span data-i18n="canal_activo">Activo</span>
+          </label>
+        </div>
+        <div class="canal-campos">
+          <label>
+            <span data-i18n="canal_token">Token del bot</span>
+            <input type="password" data-campo="token" maxlength="100" autocomplete="off" spellcheck="false">
+          </label>
+          <label>
+            <span data-i18n="canal_chat">ID del chat</span>
+            <input type="text" data-campo="chatId" maxlength="30" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="canal-acciones">
+          <button type="button" class="boton pequeno" data-probar="telegram" data-i18n="canal_probar">Probar</button>
+        </div>
+      </div>
+
+      <div class="canal" data-canal="appsScript">
+        <div class="canal-cabecera">
+          <div class="canal-texto">
+            <h3>Google Apps Script</h3>
+            <p class="nota-pequena" data-i18n="canal_apps_ayuda">Un correo o aviso desde tu propia aplicación web de Google Apps Script.</p>
+          </div>
+          <label class="interruptor-canal">
+            <input type="checkbox" data-campo="activo">
+            <span data-i18n="canal_activo">Activo</span>
+          </label>
+        </div>
+        <div class="canal-campos una-columna">
+          <label>
+            <span data-i18n="canal_url">URL de la aplicación web (termina en /exec)</span>
+            <input type="url" data-campo="url" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+          </label>
+        </div>
+        <div class="canal-acciones">
+          <button type="button" class="boton pequeno" data-probar="appsScript" data-i18n="canal_probar">Probar</button>
+        </div>
+      </div>
+
+      <div class="canal" data-canal="resend">
+        <div class="canal-cabecera">
+          <div class="canal-texto">
+            <h3>Resend</h3>
+            <p class="nota-pequena" data-i18n="canal_resend_ayuda">Correo con tu cuenta de Resend.</p>
+          </div>
+          <label class="interruptor-canal">
+            <input type="checkbox" data-campo="activo">
+            <span data-i18n="canal_activo">Activo</span>
+          </label>
+        </div>
+        <div class="canal-campos">
+          <label>
+            <span data-i18n="canal_clave">Clave de API</span>
+            <input type="password" data-campo="clave" maxlength="100" autocomplete="off" spellcheck="false">
+          </label>
+          <label>
+            <span data-i18n="canal_para">Enviar a</span>
+            <input type="email" data-campo="para" maxlength="200" autocomplete="off" spellcheck="false">
+          </label>
+          <label>
+            <span data-i18n="canal_remitente">Remitente</span>
+            <input type="email" data-campo="remitente" maxlength="200" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <div class="canal-acciones">
+          <button type="button" class="boton pequeno" data-probar="resend" data-i18n="canal_probar">Probar</button>
+        </div>
+      </div>
+
+      <div class="acciones-seccion">
+        <button type="button" class="boton primario" id="canales-guardar" data-i18n="canal_guardar">Guardar avisos</button>
+      </div>
+    </section>
+
+    <!-- ================= DATOS ================= -->
+    <section class="seccion" aria-labelledby="titulo-datos">
+      <h2 id="titulo-datos" data-i18n="aj_datos">Datos</h2>
+      <div class="acciones-seccion alineado">
+        <button type="button" class="boton" id="aj-exportar-csv" data-i18n="aj_export_csv">Exportar CSV</button>
+        <button type="button" class="boton" id="aj-exportar-respaldo" data-i18n="aj_export_resp">Guardar respaldo</button>
+        <button type="button" class="boton" id="aj-importar-btn" data-i18n="aj_import_resp">Cargar respaldo</button>
+        <input id="aj-importar" type="file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+
+    <!-- ================= PRIVACIDAD ================= -->
+    <section class="seccion" aria-labelledby="titulo-privacidad">
+      <h2 id="titulo-privacidad" data-i18n="aj_privacidad">Privacidad</h2>
+      <ul class="lista-privacidad">
+        <li data-i18n="aj_priv_1">Tus productos, historial y ajustes se guardan solo en este navegador.</li>
+        <li data-i18n="aj_priv_2">Solo se leen las páginas de los enlaces que añades, y solo con permiso del sitio.</li>
+        <li data-i18n="aj_priv_3">Se respeta robots.txt. Si una tienda muestra un captcha, el producto queda como bloqueado.</li>
+        <li data-i18n="aj_priv_4">No hay cuentas, ni analítica, ni envíos fuera de este equipo.</li>
+      </ul>
+    </section>
+
+    <footer class="pie">
+      <p id="version"></p>
+    </footer>
+  </div>
+
+  <div class="aviso" id="aviso" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="ajustes.js"></script>
+</body>
+</html>

@@ -535,5 +535,107 @@
   },
   "version_texto": {
     "message": "Price Signal {v}"
+  },
+  "aj_idioma_nota": {
+    "message": "The language follows your browser."
+  },
+  "aj_umbral_rango": {
+    "message": "The drop alert ranges from 1 to 90 %."
+  },
+  "canales_titulo": {
+    "message": "Alerts outside the browser"
+  },
+  "canales_ayuda": {
+    "message": "Optional and off by default. Each channel uses a service you own. Only price alerts are sent."
+  },
+  "canales_secretos": {
+    "message": "Tokens and keys are stored in this browser without encryption and are never sent to Price Signal."
+  },
+  "canal_navegador": {
+    "message": "Chrome notification"
+  },
+  "canal_navegador_ayuda": {
+    "message": "Shows on your desktop. On by default."
+  },
+  "canal_ntfy_ayuda": {
+    "message": "Push notifications to your own ntfy topic."
+  },
+  "canal_telegram_ayuda": {
+    "message": "Messages from your own Telegram bot."
+  },
+  "canal_apps_ayuda": {
+    "message": "An email or alert from your own Google Apps Script web app."
+  },
+  "canal_resend_ayuda": {
+    "message": "Email through your own Resend account."
+  },
+  "canal_activo": {
+    "message": "On"
+  },
+  "canal_servidor": {
+    "message": "Server"
+  },
+  "canal_tema": {
+    "message": "Topic"
+  },
+  "canal_token": {
+    "message": "Bot token"
+  },
+  "canal_chat": {
+    "message": "Chat ID"
+  },
+  "canal_url": {
+    "message": "Web app URL (ends in /exec)"
+  },
+  "canal_clave": {
+    "message": "API key"
+  },
+  "canal_para": {
+    "message": "Send to"
+  },
+  "canal_remitente": {
+    "message": "Sender"
+  },
+  "canal_probar": {
+    "message": "Test"
+  },
+  "canal_guardar": {
+    "message": "Save alerts"
+  },
+  "canal_guardado": {
+    "message": "Alerts saved."
+  },
+  "canal_invalido": {
+    "message": "Check the {canal} details. {motivo}"
+  },
+  "canal_prueba_ok": {
+    "message": "Test sent through {canal}."
+  },
+  "canal_error": {
+    "message": "Could not send through {canal}: {motivo}"
+  },
+  "orden_label": {
+    "message": "Sort"
+  },
+  "pc_titulo": {
+    "message": "Pick the price"
+  },
+  "pc_ayuda": {
+    "message": "Click the regular price. You can mark up to {max}. Esc saves and closes."
+  },
+  "pc_cancelar": {
+    "message": "Cancel"
+  },
+  "pc_listo": {
+    "message": "Done"
+  },
+  "pc_tachado": {
+    "message": "That price is struck through. Pick the current price."
+  },
+  "pc_cuota": {
+    "message": "This looks like an installment or a saving. Pick the regular price."
+  },
+  "pc_limite": {
+    "message": "You can mark up to {max} prices."
   }
 }

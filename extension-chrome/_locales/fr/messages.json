@@ -7,5 +7,635 @@
   },
   "menuSeguir": {
     "message": "Suivre le prix / élément"
+  },
+  "marca": {
+    "message": "Price Signal"
+  },
+  "idioma_label": {
+    "message": "Langue"
+  },
+  "tema_label": {
+    "message": "Thème"
+  },
+  "tema_cambiar": {
+    "message": "Changer de thème"
+  },
+  "tab_watchlist": {
+    "message": "Watchlist"
+  },
+  "tab_capturar": {
+    "message": "Capturer"
+  },
+  "tab_ajustes": {
+    "message": "Réglages"
+  },
+  "kpi_vigilados": {
+    "message": "Suivis"
+  },
+  "kpi_oferta": {
+    "message": "En promo"
+  },
+  "kpi_minimo": {
+    "message": "Minimum 30 j"
+  },
+  "buscar_ph": {
+    "message": "Rechercher par nom, boutique ou #étiquette"
+  },
+  "filtro_todas_tiendas": {
+    "message": "Boutiques"
+  },
+  "filtro_todas_etiquetas": {
+    "message": "Étiquettes"
+  },
+  "orden_manual": {
+    "message": "Ordre manuel"
+  },
+  "orden_nombre": {
+    "message": "Nom"
+  },
+  "orden_precio": {
+    "message": "Prix"
+  },
+  "orden_cambio": {
+    "message": "Variation"
+  },
+  "orden_actualizado": {
+    "message": "Mis à jour"
+  },
+  "estado_todos": {
+    "message": "Tous"
+  },
+  "estado_cambiados": {
+    "message": "Modifiés"
+  },
+  "estado_bajo": {
+    "message": "En baisse"
+  },
+  "estado_subio": {
+    "message": "En hausse"
+  },
+  "chip_oferta": {
+    "message": "En promo"
+  },
+  "vacio_titulo": {
+    "message": "Vous ne suivez encore aucun produit"
+  },
+  "vacio_texto": {
+    "message": "Choisissez le prix sur une page ou collez le lien d’un produit. Nous vous préviendrons quand il baissera."
+  },
+  "vacio_boton": {
+    "message": "Capturer le premier produit"
+  },
+  "sin_resultados": {
+    "message": "Aucun produit ne correspond à ces filtres."
+  },
+  "cap_titulo": {
+    "message": "Capturer avec le curseur"
+  },
+  "cap_texto": {
+    "message": "Ouvrez la page du produit, appuyez sur le bouton puis cliquez sur le prix normal. Vous pouvez en marquer plusieurs et choisir celui à enregistrer. Échap pour terminer."
+  },
+  "cap_boton": {
+    "message": "Capturer le prix sur la page"
+  },
+  "cap_captura_iniciada": {
+    "message": "Cliquez sur le prix de la page. Échap pour terminer."
+  },
+  "cap_pendiente_titulo": {
+    "message": "Prix capturé"
+  },
+  "pendiente_host": {
+    "message": "Choisi sur {host}"
+  },
+  "cap_elegir": {
+    "message": "Plusieurs prix trouvés. Choisissez celui à enregistrer :"
+  },
+  "precio_n": {
+    "message": "Prix {n}"
+  },
+  "cap_vincular_nuevo": {
+    "message": "Nouveau produit"
+  },
+  "cap_vincular_a": {
+    "message": "Comme boutique de : {nombre}"
+  },
+  "cap_guardar": {
+    "message": "Enregistrer dans la watchlist"
+  },
+  "enlace_titulo": {
+    "message": "Coller un lien"
+  },
+  "enlace_url": {
+    "message": "Adresse du produit (https)"
+  },
+  "enlace_guardar": {
+    "message": "Suivre ce lien"
+  },
+  "campo_nombre": {
+    "message": "Nom"
+  },
+  "campo_objetivo": {
+    "message": "Prix cible"
+  },
+  "campo_envio": {
+    "message": "Livraison"
+  },
+  "campo_impuestos": {
+    "message": "Taxes non incluses"
+  },
+  "campo_vincular": {
+    "message": "Lier à"
+  },
+  "campo_etiquetas": {
+    "message": "Étiquettes (séparées par une virgule)"
+  },
+  "campo_kw_oblig": {
+    "message": "Mots obligatoires"
+  },
+  "campo_kw_excl": {
+    "message": "Mots exclus"
+  },
+  "fusion_si": {
+    "message": "Fusionner"
+  },
+  "fusion_no": {
+    "message": "Garder séparés"
+  },
+  "fusion_texto": {
+    "message": "Il semble s’agir du même produit que « {nombre} » (même référence produit). Les fusionner ?"
+  },
+  "aj_prefs": {
+    "message": "Préférences"
+  },
+  "aj_tema_oscuro": {
+    "message": "Sombre"
+  },
+  "aj_tema_claro": {
+    "message": "Clair"
+  },
+  "aj_revision": {
+    "message": "Vérifications et alertes"
+  },
+  "aj_frecuencia": {
+    "message": "Fréquence de vérification"
+  },
+  "aj_rearme": {
+    "message": "Me prévenir à nouveau"
+  },
+  "int_1h": {
+    "message": "Toutes les 1 h"
+  },
+  "int_3h": {
+    "message": "Toutes les 3 h"
+  },
+  "int_6h": {
+    "message": "Toutes les 6 h"
+  },
+  "int_12h": {
+    "message": "Toutes les 12 h"
+  },
+  "int_24h": {
+    "message": "Toutes les 24 h"
+  },
+  "int_3d": {
+    "message": "Tous les 3 jours"
+  },
+  "int_5d": {
+    "message": "Tous les 5 jours"
+  },
+  "rearme_una": {
+    "message": "Une fois"
+  },
+  "rearme_1h": {
+    "message": "Toutes les 1 h"
+  },
+  "rearme_6h": {
+    "message": "Toutes les 6 h"
+  },
+  "rearme_24h": {
+    "message": "Toutes les 24 h"
+  },
+  "rearme_global": {
+    "message": "Utiliser la règle générale"
+  },
+  "aj_umbral": {
+    "message": "Alerte de baisse (%)"
+  },
+  "aj_escalar": {
+    "message": "Lire les pages avec JavaScript dans une fenêtre réduite (Sticky Window)"
+  },
+  "aj_sugerir": {
+    "message": "Suggérer les produits suivis lors de la visite d’autres boutiques"
+  },
+  "aj_leer_vistas": {
+    "message": "Lire le prix à l’ouverture d’une page de boutique suivie"
+  },
+  "aj_moneda": {
+    "message": "Afficher aussi en"
+  },
+  "aj_moneda_original": {
+    "message": "Devise d’origine uniquement"
+  },
+  "aj_aviso_cambio": {
+    "message": "Me prévenir à chaque changement de prix"
+  },
+  "aj_tasas_nota": {
+    "message": "Taux de change : Rates By Exchange Rate API (open.er-api.com), mis à jour toutes les 24 h."
+  },
+  "precio_equivalente": {
+    "message": "Env. {precio}"
+  },
+  "sugerencia_texto": {
+    "message": "Il semble s’agir du produit que vous suivez ({producto}). Chez {tienda} il coûte {precio}."
+  },
+  "sugerencia_vincular": {
+    "message": "Lier à ce produit"
+  },
+  "sugerencia_ignorar": {
+    "message": "Ignorer"
+  },
+  "aj_guardar": {
+    "message": "Enregistrer les règles"
+  },
+  "aj_integra": {
+    "message": "Intégrations facultatives"
+  },
+  "guardar": {
+    "message": "Enregistrer"
+  },
+  "aj_datos": {
+    "message": "Données"
+  },
+  "aj_export_csv": {
+    "message": "Exporter en CSV"
+  },
+  "aj_export_resp": {
+    "message": "Enregistrer une sauvegarde"
+  },
+  "aj_import_resp": {
+    "message": "Charger une sauvegarde"
+  },
+  "aj_privacidad": {
+    "message": "Confidentialité"
+  },
+  "aj_priv_1": {
+    "message": "Vos produits, historique et réglages restent uniquement dans ce navigateur."
+  },
+  "aj_priv_2": {
+    "message": "Seules les pages des liens que vous ajoutez sont lues, et uniquement avec l’autorisation du site."
+  },
+  "aj_priv_3": {
+    "message": "Le fichier robots.txt est respecté. Si une boutique affiche un captcha, le produit est marqué comme bloqué."
+  },
+  "aj_priv_4": {
+    "message": "Aucun compte, aucune analyse, aucun envoi hors de cet ordinateur."
+  },
+  "rango_30": {
+    "message": "30 jours"
+  },
+  "rango_90": {
+    "message": "90 jours"
+  },
+  "rango_1a": {
+    "message": "1 an"
+  },
+  "rango_todo": {
+    "message": "Tout"
+  },
+  "grafica_titulo": {
+    "message": "Historique"
+  },
+  "grafica_vacia": {
+    "message": "Pas encore assez de relevés pour tracer le graphique."
+  },
+  "rango_min": {
+    "message": "Min"
+  },
+  "rango_max": {
+    "message": "Max"
+  },
+  "rango_sin_datos": {
+    "message": "Données insuffisantes pour cette période."
+  },
+  "objetivo_de": {
+    "message": "Objectif : {precio}"
+  },
+  "en_objetivo": {
+    "message": "Au prix cible"
+  },
+  "stats_minimo": {
+    "message": "Plus bas historique"
+  },
+  "stats_maximo": {
+    "message": "Plus haut historique"
+  },
+  "stats_ref30": {
+    "message": "Référence 30 jours"
+  },
+  "stats_prom30": {
+    "message": "Moyenne 30 jours"
+  },
+  "stats_prom90": {
+    "message": "Moyenne 90 jours"
+  },
+  "stats_prom1a": {
+    "message": "Moyenne 1 an"
+  },
+  "stats_todo": {
+    "message": "Moyenne totale"
+  },
+  "stats_costo": {
+    "message": "Coût total"
+  },
+  "tiendas_titulo": {
+    "message": "Boutiques"
+  },
+  "agotado": {
+    "message": "Épuisé"
+  },
+  "sin_precio": {
+    "message": "Sans prix"
+  },
+  "est_ok": {
+    "message": "À jour"
+  },
+  "est_sin_verificar": {
+    "message": "Non vérifié"
+  },
+  "est_por_verificar": {
+    "message": "À vérifier"
+  },
+  "est_bloqueado": {
+    "message": "Bloqué"
+  },
+  "est_sin_precio": {
+    "message": "Sans prix"
+  },
+  "est_sin_permiso": {
+    "message": "Sans autorisation"
+  },
+  "est_sin_coincidencia": {
+    "message": "Ne correspond pas"
+  },
+  "est_moneda_distinta": {
+    "message": "Autre devise"
+  },
+  "est_error": {
+    "message": "Erreur"
+  },
+  "est_pendiente": {
+    "message": "En attente"
+  },
+  "volver": {
+    "message": "Retour"
+  },
+  "editar": {
+    "message": "Modifier"
+  },
+  "revisar": {
+    "message": "Vérifier maintenant"
+  },
+  "eliminar": {
+    "message": "Supprimer"
+  },
+  "eliminar_confirmar": {
+    "message": "Confirmer"
+  },
+  "leer_pestana": {
+    "message": "Lire l’onglet ouvert"
+  },
+  "leer_pestana_ok": {
+    "message": "Prix lu depuis l’onglet ouvert."
+  },
+  "anadir_tienda": {
+    "message": "Ajouter une boutique"
+  },
+  "buscar_tiendas": {
+    "message": "Chercher dans d’autres boutiques"
+  },
+  "cancelar": {
+    "message": "Annuler"
+  },
+  "quitar": {
+    "message": "Retirer"
+  },
+  "buscar_nota": {
+    "message": "Elles s’ouvrent dans de nouveaux onglets. Price Signal ne lit pas ces pages ; c’est vous qui choisissez lesquelles ouvrir."
+  },
+  "buscar_abrir": {
+    "message": "Ouvrir les sélections"
+  },
+  "quitar_bloqueado": {
+    "message": "Pour retirer la seule boutique, supprimez le produit."
+  },
+  "ed_nombre": {
+    "message": "Nom"
+  },
+  "ed_envio": {
+    "message": "Livraison"
+  },
+  "ed_impuestos": {
+    "message": "Taxes non incluses"
+  },
+  "ed_objetivo": {
+    "message": "Prix cible"
+  },
+  "ed_etiquetas": {
+    "message": "Étiquettes"
+  },
+  "ed_kw_oblig": {
+    "message": "Mots obligatoires"
+  },
+  "ed_kw_excl": {
+    "message": "Mots exclus"
+  },
+  "ed_intervalo": {
+    "message": "Fréquence"
+  },
+  "ed_umbral": {
+    "message": "Alerte de baisse (%)"
+  },
+  "ed_rearme": {
+    "message": "Me prévenir à nouveau"
+  },
+  "ed_guardar": {
+    "message": "Enregistrer les modifications"
+  },
+  "ed_global": {
+    "message": "Général"
+  },
+  "ed_numero_invalido": {
+    "message": "Vérifiez les montants : utilisez uniquement des chiffres."
+  },
+  "csv": {
+    "message": "CSV"
+  },
+  "csv_ok": {
+    "message": "CSV téléchargé."
+  },
+  "mas_barato": {
+    "message": "Moins cher chez {host}"
+  },
+  "mas_barato_etiqueta": {
+    "message": "Moins cher"
+  },
+  "cargando": {
+    "message": "Chargement…"
+  },
+  "revisado_ok": {
+    "message": "Vérification terminée."
+  },
+  "producto_eliminado": {
+    "message": "Produit supprimé."
+  },
+  "guardado_ok": {
+    "message": "Enregistré dans votre watchlist."
+  },
+  "ya_existe": {
+    "message": "Ce lien était déjà dans votre watchlist."
+  },
+  "captura_pendiente_guardada": {
+    "message": "Prix enregistré."
+  },
+  "url_invalida": {
+    "message": "L’adresse doit commencer par https://"
+  },
+  "sin_permiso_aviso": {
+    "message": "Sans l’autorisation du site, le prix ne peut pas être lu. Acceptez l’autorisation pour continuer."
+  },
+  "permiso_en_pestana": {
+    "message": "Un onglet s’est ouvert pour accorder l’autorisation du site. Acceptez-la là-bas puis revenez ici."
+  },
+  "sin_respuesta": {
+    "message": "L’extension n’a pas répondu. Réessayez."
+  },
+  "error_generico": {
+    "message": "Une erreur s’est produite."
+  },
+  "filtro_limpio": {
+    "message": ""
+  },
+  "reglas_ok": {
+    "message": "Règles enregistrées."
+  },
+  "respaldo_ok": {
+    "message": "Sauvegarde enregistrée ({n} produit(s))."
+  },
+  "respaldo_error": {
+    "message": "Le fichier n’est pas une sauvegarde valide."
+  },
+  "respaldo_grande": {
+    "message": "Le fichier est trop volumineux."
+  },
+  "importado_ok": {
+    "message": "Importés : {n}. Ignorés : {o}."
+  },
+  "tiendas_limite": {
+    "message": "Un produit accepte jusqu’à 5 boutiques."
+  },
+  "version_texto": {
+    "message": "Price Signal {v}"
+  },
+  "aj_idioma_nota": {
+    "message": "La langue suit celle de votre navigateur."
+  },
+  "aj_umbral_rango": {
+    "message": "L'alerte de baisse va de 1 à 90 %."
+  },
+  "canales_titulo": {
+    "message": "Alertes hors du navigateur"
+  },
+  "canales_ayuda": {
+    "message": "Facultatifs et désactivés par défaut. Chaque canal utilise un service à vous. Seules les alertes de prix sont envoyées."
+  },
+  "canales_secretos": {
+    "message": "Les jetons et clés sont stockés dans ce navigateur sans chiffrement et ne sont jamais envoyés à Price Signal."
+  },
+  "canal_navegador": {
+    "message": "Notification Chrome"
+  },
+  "canal_navegador_ayuda": {
+    "message": "S'affiche sur le bureau. Activée par défaut."
+  },
+  "canal_ntfy_ayuda": {
+    "message": "Notifications push vers votre propre sujet ntfy."
+  },
+  "canal_telegram_ayuda": {
+    "message": "Messages de votre propre bot Telegram."
+  },
+  "canal_apps_ayuda": {
+    "message": "Un e-mail ou une alerte depuis votre propre application web Google Apps Script."
+  },
+  "canal_resend_ayuda": {
+    "message": "E-mail via votre propre compte Resend."
+  },
+  "canal_activo": {
+    "message": "Actif"
+  },
+  "canal_servidor": {
+    "message": "Serveur"
+  },
+  "canal_tema": {
+    "message": "Sujet"
+  },
+  "canal_token": {
+    "message": "Jeton du bot"
+  },
+  "canal_chat": {
+    "message": "ID du chat"
+  },
+  "canal_url": {
+    "message": "URL de l'application web (se termine par /exec)"
+  },
+  "canal_clave": {
+    "message": "Clé d'API"
+  },
+  "canal_para": {
+    "message": "Envoyer à"
+  },
+  "canal_remitente": {
+    "message": "Expéditeur"
+  },
+  "canal_probar": {
+    "message": "Tester"
+  },
+  "canal_guardar": {
+    "message": "Enregistrer les alertes"
+  },
+  "canal_guardado": {
+    "message": "Alertes enregistrées."
+  },
+  "canal_invalido": {
+    "message": "Vérifiez les données de {canal}. {motivo}"
+  },
+  "canal_prueba_ok": {
+    "message": "Test envoyé via {canal}."
+  },
+  "canal_error": {
+    "message": "Envoi impossible via {canal} : {motivo}"
+  },
+  "orden_label": {
+    "message": "Trier"
+  },
+  "pc_titulo": {
+    "message": "Choisissez le prix"
+  },
+  "pc_ayuda": {
+    "message": "Cliquez sur le prix normal. Vous pouvez en marquer jusqu'à {max}. Échap enregistre et ferme."
+  },
+  "pc_cancelar": {
+    "message": "Annuler"
+  },
+  "pc_listo": {
+    "message": "Terminé"
+  },
+  "pc_tachado": {
+    "message": "Ce prix est barré. Choisissez le prix en vigueur."
+  },
+  "pc_cuota": {
+    "message": "Cela ressemble à une mensualité ou à une économie. Choisissez le prix comptant."
+  },
+  "pc_limite": {
+    "message": "Vous pouvez marquer jusqu'à {max} prix."
   }
 }
