@@ -20,6 +20,7 @@ Price Signal te ayuda a comprar en el momento justo. Añade los productos que te
 - Definir un precio objetivo y recibir un aviso cuando el producto lo alcanza.
 - Recibir avisos cuando un producto llega a un mínimo histórico, baja más de tu umbral o cambia su disponibilidad.
 - Seguir el mismo producto en varias tiendas y comparar sus precios.
+- Recibir una sugerencia cuando abres otra tienda de un producto que ya sigues, y vincularla con un clic. Puedes apagarlo en Ajustes.
 - Ordenar, filtrar y etiquetar tu lista.
 - Exportar tus productos a CSV o guardar un respaldo en tu computadora.
 

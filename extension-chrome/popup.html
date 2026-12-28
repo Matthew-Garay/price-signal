@@ -35,6 +35,13 @@
       <!-- ================= WATCHLIST ================= -->
       <section class="panel activo" id="panel-watchlist" role="tabpanel">
         <div id="vista-lista">
+          <div class="tarjeta-bloque sugerencia" id="sugerencias" hidden>
+            <p class="texto-suave pequeno" id="sugerencia-texto"></p>
+            <div class="acciones">
+              <button type="button" class="boton primario pequeno" id="sugerencia-vincular" data-i18n="sugerencia_vincular">Vincular a este producto</button>
+              <button type="button" class="boton pequeno" id="sugerencia-ignorar" data-i18n="sugerencia_ignorar">Ignorar</button>
+            </div>
+          </div>
           <div class="kpis" id="kpis">
             <div class="kpi"><span class="kpi-valor" id="kpi-vigilados">0</span><span class="kpi-etiqueta" data-i18n="kpi_vigilados">Vigilados</span></div>
             <div class="kpi"><span class="kpi-valor" id="kpi-oferta">0</span><span class="kpi-etiqueta" data-i18n="kpi_oferta">En oferta</span></div>
@@ -55,7 +62,10 @@
               </select>
             </div>
             <div class="chips">
-              <button type="button" class="chip" id="chip-bajadas" aria-pressed="false" data-i18n="chip_bajadas">Bajadas</button>
+              <button type="button" class="chip" data-estado="todos" aria-pressed="true" data-i18n="estado_todos">Todos</button>
+              <button type="button" class="chip" data-estado="cambiados" aria-pressed="false" data-i18n="estado_cambiados">Cambiados</button>
+              <button type="button" class="chip" data-estado="bajo" aria-pressed="false" data-i18n="estado_bajo">Ha bajado</button>
+              <button type="button" class="chip" data-estado="subio" aria-pressed="false" data-i18n="estado_subio">Ha subido</button>
               <button type="button" class="chip" id="chip-oferta" aria-pressed="false" data-i18n="chip_oferta">En oferta</button>
             </div>
           </div>
@@ -178,6 +188,9 @@
           </label>
           <label class="fila-campo fila-conmutador"><span data-i18n="aj_escalar">Leer páginas con JavaScript en ventana minimizada (Sticky Window)</span>
             <input id="aj-escalar" type="checkbox">
+          </label>
+          <label class="fila-campo fila-conmutador"><span data-i18n="aj_sugerir">Sugerir productos que sigues al visitar otras tiendas</span>
+            <input id="aj-sugerir" type="checkbox">
           </label>
           <button type="button" class="boton primario ancho" id="aj-guardar" data-i18n="aj_guardar">Guardar reglas</button>
         </div>

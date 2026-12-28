@@ -57,7 +57,16 @@ class Servidor(BaseHTTPRequestHandler):
     def do_GET(self):
         ruta = self.path.split("?")[0]
         tipo, codigo = "text/html; charset=utf-8", 200
-        if ruta == "/robots.txt":
+        if ruta == "/muro":
+            # Redirección a un muro de verificación, como hace Mercado Libre con clientes sin sesión.
+            self.send_response(302)
+            self.send_header("Location", "/captcha/wall?go_url=%2Fmuro")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if ruta == "/captcha/wall":
+            cuerpo = b"<!doctype html><html><head><title>Seguridad</title></head><body><p>Verifica que eres humano</p></body></html>"
+        elif ruta == "/robots.txt":
             cuerpo, tipo = ROBOTS.encode(), "text/plain"
         elif ruta == "/producto":
             cuerpo = pagina_producto(ESTADO["precio"], ESTADO["visible"], puerto=self.puerto)

@@ -100,14 +100,21 @@ def main():
         popup.click("#vista-detalle .boton.pequeno")
         popup.wait_for_selector("#vista-lista:not([hidden])")
 
-        # 6. Filtros: búsqueda, Bajadas
+        # 6. Filtros: búsqueda y estado del último cambio (Todos, Cambiados, Ha bajado, Ha subido)
         popup.fill("#buscar", "xyz-no-existe")
         check("búsqueda sin coincidencias muestra aviso", popup.is_visible("#sin-resultados"))
         popup.fill("#buscar", "")
-        popup.click("#chip-bajadas")
-        check("chip Bajadas deja la tarjeta bajada", popup.locator(".tarjeta").count() == 1)
-        popup.click("#chip-bajadas")
+        popup.click('[data-estado="bajo"]')
+        check("filtro Ha bajado deja la tarjeta bajada", popup.locator(".tarjeta").count() == 1)
         check("la tarjeta bajada resalta en verde", popup.locator(".tarjeta.resalte-bajo").count() == 1)
+        check("el chip activo queda marcado", popup.get_attribute('[data-estado="bajo"]', "aria-pressed") == "true"
+              and popup.get_attribute('[data-estado="todos"]', "aria-pressed") == "false")
+        popup.click('[data-estado="subio"]')
+        check("filtro Ha subido no muestra la tarjeta que bajó", popup.locator(".tarjeta").count() == 0)
+        popup.click('[data-estado="cambiados"]')
+        check("filtro Cambiados muestra la tarjeta que cambió", popup.locator(".tarjeta").count() == 1)
+        popup.click('[data-estado="todos"]')
+        check("filtro Todos restaura la lista", popup.locator(".tarjeta").count() >= 1)
 
         # 7. Tema y idioma
         popup.click("#boton-tema")

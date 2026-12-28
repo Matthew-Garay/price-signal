@@ -32,7 +32,8 @@ const I18N = {
     buscar_ph: 'Buscar por nombre, tienda o #etiqueta',
     filtro_todas_tiendas: 'Tiendas', filtro_todas_etiquetas: 'Etiquetas',
     orden_manual: 'Orden manual', orden_nombre: 'Nombre', orden_precio: 'Precio', orden_cambio: 'Cambio', orden_actualizado: 'Actualizado',
-    chip_bajadas: 'Bajadas', chip_oferta: 'En oferta',
+    estado_todos: 'Todos', estado_cambiados: 'Cambiados', estado_bajo: 'Ha bajado', estado_subio: 'Ha subido',
+    chip_oferta: 'En oferta',
     vacio_titulo: 'Aún no vigilas ningún producto',
     vacio_texto: 'Elige el precio en una página o pega el enlace de un producto. Te avisamos cuando baje.',
     vacio_boton: 'Capturar el primer producto', sin_resultados: 'Ningún producto coincide con los filtros.',
@@ -53,6 +54,9 @@ const I18N = {
     rearme_una: 'Una vez', rearme_1h: 'Cada 1 h', rearme_6h: 'Cada 6 h', rearme_24h: 'Cada 24 h', rearme_global: 'Usar la regla global',
     aj_umbral: 'Aviso por caída (%)',
     aj_escalar: 'Leer páginas con JavaScript en ventana minimizada (Sticky Window)',
+    aj_sugerir: 'Sugerir productos que sigues al visitar otras tiendas',
+    sugerencia_texto: 'Parece el mismo producto que sigues ({producto}). En {tienda} cuesta {precio}.',
+    sugerencia_vincular: 'Vincular a este producto', sugerencia_ignorar: 'Ignorar',
     aj_guardar: 'Guardar reglas', aj_integra: 'Integraciones opcionales',
     aj_webhook: 'Webhook (https, recibe POST JSON)', guardar: 'Guardar',
     aj_sync: 'Sincronización (raw.githubusercontent.com)', aj_probar: 'Probar',
@@ -75,6 +79,7 @@ const I18N = {
     est_bloqueado: 'Bloqueado', est_sin_precio: 'Sin precio', est_sin_permiso: 'Sin permiso',
     est_sin_coincidencia: 'No coincide', est_moneda_distinta: 'Otra moneda', est_error: 'Error', est_pendiente: 'Pendiente',
     volver: 'Volver', editar: 'Editar', revisar: 'Revisar ahora', eliminar: 'Eliminar', eliminar_confirmar: 'Confirmar',
+    leer_pestana: 'Leer pestaña abierta', leer_pestana_ok: 'Precio leído de la pestaña abierta.',
     anadir_tienda: 'Añadir tienda', buscar_tiendas: 'Buscar en otras tiendas', cancelar: 'Cancelar', quitar: 'Quitar',
     buscar_nota: 'Se abren en pestañas nuevas. Price Signal no lee estas páginas; tú decides cuáles abrir.',
     buscar_abrir: 'Abrir seleccionadas',
@@ -105,7 +110,8 @@ const I18N = {
     buscar_ph: 'Search by name, store or #tag',
     filtro_todas_tiendas: 'Stores', filtro_todas_etiquetas: 'Tags',
     orden_manual: 'Manual order', orden_nombre: 'Name', orden_precio: 'Price', orden_cambio: 'Change', orden_actualizado: 'Updated',
-    chip_bajadas: 'Drops', chip_oferta: 'On sale',
+    estado_todos: 'All', estado_cambiados: 'Changed', estado_bajo: 'Dropped', estado_subio: 'Rose',
+    chip_oferta: 'On sale',
     vacio_titulo: "You're not tracking anything yet",
     vacio_texto: 'Pick the price on a page or paste a product link. We will tell you when it drops.',
     vacio_boton: 'Capture your first product', sin_resultados: 'No product matches these filters.',
@@ -126,6 +132,9 @@ const I18N = {
     rearme_una: 'Once', rearme_1h: 'Every 1 h', rearme_6h: 'Every 6 h', rearme_24h: 'Every 24 h', rearme_global: 'Use global rule',
     aj_umbral: 'Drop alert (%)',
     aj_escalar: 'Read JavaScript pages in a minimized window (Sticky Window)',
+    aj_sugerir: 'Suggest products you track when you visit other stores',
+    sugerencia_texto: 'This looks like the same product you track ({producto}). At {tienda} it costs {precio}.',
+    sugerencia_vincular: 'Link to this product', sugerencia_ignorar: 'Ignore',
     aj_guardar: 'Save rules', aj_integra: 'Optional integrations',
     aj_webhook: 'Webhook (https, receives JSON POST)', guardar: 'Save',
     aj_sync: 'Sync (raw.githubusercontent.com)', aj_probar: 'Test',
@@ -148,6 +157,7 @@ const I18N = {
     est_bloqueado: 'Blocked', est_sin_precio: 'No price', est_sin_permiso: 'No permission',
     est_sin_coincidencia: 'No match', est_moneda_distinta: 'Other currency', est_error: 'Error', est_pendiente: 'Pending',
     volver: 'Back', editar: 'Edit', revisar: 'Check now', eliminar: 'Delete', eliminar_confirmar: 'Confirm',
+    leer_pestana: 'Read open tab', leer_pestana_ok: 'Price read from the open tab.',
     anadir_tienda: 'Add store', buscar_tiendas: 'Search other stores', cancelar: 'Cancel', quitar: 'Remove',
     buscar_nota: 'They open in new tabs. Price Signal does not read these pages; you choose which to open.',
     buscar_abrir: 'Open selected',
@@ -180,7 +190,7 @@ const estado = {
   tema: 'oscuro',
   productos: [],
   ajustes: {},
-  filtros: { texto: '', tienda: '', etiqueta: '', bajadas: false, oferta: false },
+  filtros: { texto: '', tienda: '', etiqueta: '', estado: 'todos', oferta: false },
   orden: 'manual',
   detalleId: null,
   metricas: null,
@@ -400,7 +410,13 @@ function visibles() {
     if (texto && !normal([p.nombre, ...p.tags, ...p.tiendas.map((t) => t.host)].join(' ')).includes(texto)) return false;
     if (f.tienda && !p.tiendas.some((t) => t.host === f.tienda)) return false;
     if (f.etiqueta && !p.tags.includes(f.etiqueta)) return false;
-    if (f.bajadas && p.cambio?.tipo !== 'bajo') return false;
+    if (f.estado !== 'todos') {
+      const variacion = variacionDe(mejorDe(p));
+      const coincide = f.estado === 'cambiados' ? variacion !== null && variacion !== 0
+        : f.estado === 'bajo' ? variacion !== null && variacion < 0
+          : variacion !== null && variacion > 0;
+      if (!coincide) return false;
+    }
     if (f.oferta && !enOferta(p)) return false;
     return true;
   });
@@ -465,6 +481,7 @@ function tarjeta(p) {
 }
 
 function renderLista() {
+  void renderSugerencias();
   renderKpis();
   renderSelectoresFiltro();
   const hayProductos = estado.productos.length > 0;
@@ -899,6 +916,7 @@ function renderDetalle() {
       disabled: estado.revisando.has(producto.id) ? true : null,
       on: { click: () => revisarAhora(producto.id) },
     }),
+    el('button', { type: 'button', class: 'boton', text: T('leer_pestana'), on: { click: () => leerPestana(producto.id) } }),
     el('button', { type: 'button', class: 'boton', text: T('editar'), on: { click: () => { estado.editando = !estado.editando; renderDetalle(); } } }),
     el('button', { type: 'button', class: 'boton', text: T('anadir_tienda'), on: { click: () => irACapturaVinculada(producto) } }),
     el('button', { type: 'button', class: 'boton', text: T('buscar_tiendas'), on: { click: () => { estado.buscando = !estado.buscando; renderDetalle(); } } }),
@@ -924,6 +942,18 @@ function renderDetalle() {
   if (estado.buscando) nodos.push(menuBusqueda(producto));
 
   $('#vista-detalle').replaceChildren(...nodos);
+}
+
+// Lee la tienda de la pestaña que tienes abierta (tu propia sesión, sin peticiones de fondo).
+async function leerPestana(id) {
+  estado.revisando.add(id);
+  renderDetalle();
+  const respuesta = await enviar({ tipo: 'leer-pestana', id });
+  estado.revisando.delete(id);
+  if (!respuesta.ok) aviso(respuesta.motivo, 'error');
+  else aviso(T('leer_pestana_ok'));
+  await cargarDatos();
+  await refrescarDetalle();
 }
 
 async function revisarAhora(id) {
@@ -1083,6 +1113,66 @@ function mostrarFusion(origen, coincidencia) {
 }
 
 // Guarda un producto nuevo o una tienda extra. Pide el permiso del sitio dentro del propio gesto del usuario.
+// ---------- Sugerencias al navegar ----------
+
+// Sugerencias de páginas que parecen un producto que ya sigues y que todavía no están en la lista.
+function sugerenciasVigentes(sugerencias) {
+  return sugerencias.filter((s) =>
+    estado.productos.some((p) => p.id === s.productoId) &&
+    !estado.productos.some((p) => p.tiendas.some((t) => t.url === s.url)));
+}
+
+async function renderSugerencias() {
+  const { sugerencias = [] } = await chrome.storage.session.get('sugerencias');
+  const vigentes = sugerenciasVigentes(sugerencias);
+  $('#sugerencias').hidden = vigentes.length === 0;
+  if (!vigentes.length) return;
+  const s = vigentes[0];
+  $('#sugerencia-texto').textContent = T('sugerencia_texto', {
+    producto: s.productoNombre,
+    tienda: anHost(s.url),
+    precio: dinero(s.precio.minor, s.precio.moneda),
+  });
+}
+
+async function quitarSugerencia(url) {
+  const { sugerencias = [] } = await chrome.storage.session.get('sugerencias');
+  await chrome.storage.session.set({ sugerencias: sugerencias.filter((s) => s.url !== url) });
+  await enviar({ tipo: 'insignia' });
+}
+
+async function vincularSugerencia() {
+  const { sugerencias = [] } = await chrome.storage.session.get('sugerencias');
+  const s = sugerenciasVigentes(sugerencias)[0];
+  if (!s) {
+    await renderSugerencias();
+    return;
+  }
+  const origen = urlOrigen(s.url);
+  if (!origen) return;
+  const mensaje = { tipo: 'agregar-tienda', id: s.productoId, url: s.url, anclajes: [] };
+  if (!(await permisoOPestana(origen, mensaje))) {
+    aviso(T('permiso_en_pestana'));
+    return;
+  }
+  const respuesta = await enviar(mensaje);
+  if (!respuesta.ok) {
+    aviso(respuesta.motivo, 'error');
+    return;
+  }
+  await quitarSugerencia(s.url);
+  await cargarDatos();
+  renderLista();
+  aviso(T('guardado_ok'));
+}
+
+async function ignorarSugerencia() {
+  const { sugerencias = [] } = await chrome.storage.session.get('sugerencias');
+  const s = sugerenciasVigentes(sugerencias)[0];
+  if (s) await quitarSugerencia(s.url);
+  await renderSugerencias();
+}
+
 // Pide el permiso de un sitio desde una pestaña de la extensión (ver permiso.js).
 // Devuelve true si el permiso ya existe. Si no, guarda la acción pendiente, abre la pestaña y devuelve false.
 async function permisoOPestana(origen, mensaje) {
@@ -1154,6 +1244,7 @@ function renderAjustes() {
   $('#aj-rearme').value = String(ajustes.rearme ?? 0);
   $('#aj-umbral').value = String(ajustes.umbralCaida ?? 15);
   $('#aj-escalar').checked = ajustes.escalarJs !== false;
+  $('#aj-sugerir').checked = ajustes.sugerir !== false;
   $('#aj-webhook').value = ajustes.webhook || '';
   $('#aj-sync').value = ajustes.sincronizacion || '';
   $('#aj-idioma').value = estado.idioma;
@@ -1306,13 +1397,19 @@ function conectarEventos() {
     estado.orden = e.target.value;
     renderLista();
   });
-  for (const [id, clave] of [['chip-bajadas', 'bajadas'], ['chip-oferta', 'oferta']]) {
-    $(`#${id}`).addEventListener('click', (e) => {
-      estado.filtros[clave] = !estado.filtros[clave];
-      e.currentTarget.setAttribute('aria-pressed', String(estado.filtros[clave]));
+  // Estado del último cambio: una sola opción activa a la vez.
+  for (const boton of document.querySelectorAll('[data-estado]')) {
+    boton.addEventListener('click', () => {
+      estado.filtros.estado = boton.dataset.estado;
+      for (const otro of document.querySelectorAll('[data-estado]')) otro.setAttribute('aria-pressed', String(otro === boton));
       renderLista();
     });
   }
+  $('#chip-oferta').addEventListener('click', (e) => {
+    estado.filtros.oferta = !estado.filtros.oferta;
+    e.currentTarget.setAttribute('aria-pressed', String(estado.filtros.oferta));
+    renderLista();
+  });
   $('#vacio-capturar').addEventListener('click', () => cambiarPestana('capturar'));
 
   document.addEventListener('keydown', (evento) => {
@@ -1372,6 +1469,8 @@ function conectarEventos() {
     $('#bloque-fusion').hidden = true;
   });
 
+  $('#sugerencia-vincular').addEventListener('click', () => void vincularSugerencia());
+  $('#sugerencia-ignorar').addEventListener('click', () => void ignorarSugerencia());
   $('#aj-guardar').addEventListener('click', async () => {
     const respuesta = await enviar({
       tipo: 'ajustes',
@@ -1380,6 +1479,7 @@ function conectarEventos() {
         rearme: Number($('#aj-rearme').value),
         umbralCaida: Number($('#aj-umbral').value),
         escalarJs: $('#aj-escalar').checked,
+        sugerir: $('#aj-sugerir').checked,
       },
     });
     if (!respuesta.ok) {

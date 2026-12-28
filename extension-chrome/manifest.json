@@ -25,5 +25,17 @@
   },
   "icons": {
     "128": "icon.png"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*"
+      ],
+      "js": [
+        "parser.js",
+        "detector.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

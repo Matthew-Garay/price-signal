@@ -83,7 +83,11 @@ def main():
         pop.wait_for_selector("#vista-detalle:not([hidden])")
         pop.click('#vista-detalle .acciones button:has-text("Buscar en otras tiendas")')
         pop.click('#vista-detalle button:has-text("Abrir seleccionadas")')
-        pop.wait_for_timeout(2000)
+        # Las búsquedas son páginas reales: se espera a que aparezcan las 6 pestañas (hasta 10 s).
+        for _ in range(40):
+            if len(ctx.pages) - paginas_antes >= 6:
+                break
+            pop.wait_for_timeout(250)
         nuevas = [q.url for q in ctx.pages[paginas_antes:]]
         verificar("Abrir seleccionadas abre una pestaña por cada tienda marcada (6)", len(nuevas) == 6, str(nuevas))
         verificar("las búsquedas llevan el nombre del producto",

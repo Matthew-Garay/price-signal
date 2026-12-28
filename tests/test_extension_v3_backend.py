@@ -93,6 +93,13 @@ def main():
         verificar("captcha marca bloqueado y no escribe precio", t_cap["estado"] == "bloqueado" and t_cap["ultimo"] is None,
                   f"{t_cap['estado']} {t_cap['ultimo']}")
 
+        # 6b. Redirección a muro de inicio de sesión/verificación (caso Mercado Libre): bloqueado, con motivo claro
+        r = msg({"tipo": "agregar", "datos": {"url": f"{base}/muro"}})
+        t_muro = buscar(r["id"])["tiendas"][0]
+        verificar("muro de inicio de sesión marca bloqueado con motivo claro",
+                  t_muro["estado"] == "bloqueado" and t_muro["ultimo"] is None and "iniciar sesión" in t_muro["motivo"],
+                  f"{t_muro['estado']} / {t_muro['motivo']}")
+
         # 7. robots.txt: ruta disallow no se lee
         r = msg({"tipo": "agregar", "datos": {"url": f"{base}/privado/x"}})
         t_rob = buscar(r["id"])["tiendas"][0]
@@ -138,6 +145,24 @@ def main():
         m = msg({"tipo": "metricas", "id": pid})
         verificar("métricas devuelven estadísticas", m.get("ok") and m["tiendas"][0]["metricas"]["minimo"] == 90000,
                   str(m)[:300])
+
+        # 6c. Leer desde la pestaña abierta: se lee la página exacta de la tienda que el usuario tiene abierta
+        ESTADO.update({"precio": "2999.00", "visible": "$2,999.00"})
+        pagina = ctx.new_page()
+        pagina.goto(f"{base}/producto")
+        pagina.bring_to_front()
+        r = msg({"tipo": "leer-pestana", "id": pid})
+        prod = buscar(pid)
+        verificar("leer pestaña abierta registra el precio de la página",
+                  r.get("ok") and prod["tiendas"][0]["ultimo"]["minor"] == 299900,
+                  str(r)[:200] + " " + str(prod["tiendas"][0].get("ultimo")))
+        pagina.goto(f"{base}/otra")
+        pagina.bring_to_front()
+        r2 = msg({"tipo": "leer-pestana", "id": pid})
+        verificar("otra página del mismo sitio no se lee como este producto",
+                  r2.get("ok") is False and "exacta" in r2.get("motivo", ""), str(r2)[:200])
+        pagina.close()
+        ESTADO.update({"precio": "3999.00", "visible": "$3,999.00"})
         msg({"tipo": "eliminar", "id": pid})
         verificar("eliminar quita el producto", all(p["id"] != pid for p in listar()))
 

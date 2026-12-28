@@ -22,6 +22,8 @@ Ningún dato se guarda fuera de tu navegador, salvo en los casos de la siguiente
 ## Datos que salen de tu navegador
 
 - **Lectura de tiendas:** para revisar un producto, la extensión pide la página de la tienda, lee el precio y el nombre, y guarda el resultado. Esta lectura no envía tus cookies ni tu sesión. Si la tienda pide verificación (por ejemplo, un captcha), la extensión no la resuelve: el producto queda marcado como bloqueado. Si una lectura directa no basta (por ejemplo, porque la página muestra el precio con JavaScript), y tienes activada la opción "Leer páginas con JavaScript en ventana minimizada" en Ajustes (activada por defecto), la extensión abre una ventana minimizada con la página de la tienda. En ese caso la página se carga con tu sesión normal del navegador, como si la visitaras tú. Puedes desactivar esa opción; entonces la extensión no abre ventanas. Solo se lee la página del producto que sigues.
+- **Detección al navegar (opcional, activada por defecto):** en las páginas `https` que visitas, la extensión lee solo los datos estructurados de producto que la propia página publica (JSON-LD o microdatos) para comparar el nombre o el código con los productos que ya sigues. No envía nada fuera de tu navegador. Si hay coincidencia, guarda una sugerencia local y el ícono muestra un número. Si no hay coincidencia, no se guarda nada. Puedes apagarlo en Ajustes.
+- **Lectura desde la pestaña abierta (solo al pulsar el botón):** la extensión lee el precio de la página exacta de la tienda que tienes abierta en ese momento, con tu propia sesión del navegador. No envía nada fuera de tu equipo.
 - **robots.txt:** antes de leer una tienda, la extensión consulta su archivo `robots.txt` y respeta sus reglas.
 - **Imagen del producto:** al mostrar un producto, tu navegador carga la imagen desde la tienda, por lo que la tienda puede ver esa solicitud como cualquier visita a su sitio.
 - **Webhook (opcional):** si configuras una dirección `https` en Ajustes, la extensión envía un aviso en formato JSON cuando hay una alerta de precio. Ese aviso contiene el nombre del producto, su precio y moneda, el enlace de la tienda con el precio más bajo, el texto de la alerta y la hora. No incluye datos de tu cuenta ni de tu navegador. Solo se envía si concediste permiso a ese sitio.
@@ -48,6 +50,7 @@ Estos archivos quedan bajo tu control. Si los compartes, es tu decisión.
 - **alarms:** revisar los productos con la frecuencia que elijas, mientras Chrome está abierto.
 - **notifications:** avisarte cuando un producto baja, entra en oferta o llega a su mínimo. Puedes apagar estos avisos desde Chrome.
 - **activeTab y scripting:** solo cuando pulsas "Capturar precio en la página", para leer el elemento que señalas en la pestaña actual.
+- **Páginas https (scripts de contenido):** la extensión se ejecuta en las páginas `https` que visitas, solo para la detección al navegar descrita arriba. Chrome muestra esta capacidad al instalar la extensión como acceso a los datos de los sitios web.
 - **offscreen:** leer el HTML de una página en un documento oculto de la extensión, sin abrir ninguna ventana.
 - **Acceso a sitios (opcional):** Chrome te pide permiso para cada tienda o webhook cuando sigues un producto, capturas un precio o configuras un webhook. Sin ese permiso, la extensión no se conecta a ese sitio.
 
@@ -55,6 +58,7 @@ Estos archivos quedan bajo tu control. Si los compartes, es tu decisión.
 
 - **Borrar un producto:** en su ficha, usa "Eliminar". Se borra junto con su historial.
 - **Borrar todo:** desinstala la extensión desde `chrome://extensions`. Chrome elimina sus datos guardados en tu navegador.
+- **Apagar la detección al navegar:** desactiva "Sugerir productos que sigues al visitar otras tiendas" en Ajustes.
 - **Dejar de compartir con el webhook o la sincronización:** borra la dirección en Ajustes. Así la extensión deja de enviar esos avisos o de leer esa dirección.
 
 ## Cambios frente a versiones anteriores

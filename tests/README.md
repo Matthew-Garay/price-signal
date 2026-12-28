@@ -54,6 +54,7 @@ y sale con código 1 si algo falla.
 | `test_extension_v3_auditoria.py` | Regresiones de la auditoría: JSON-LD no confirmado, `AggregateOffer`, CLP sin decimales, `cf-mitigated`, selector visual con precio tachado por CSS, KPI de mínimo con una sola lectura | Chromium + openssl |
 | `test_extension_v3_permiso.py` | Permiso de sitio desde la pestaña de la extensión: se abre la pestaña, rechazar no guarda ni deja pendientes, conceder guarda el producto (el permiso se simula en headless) | Chromium + openssl |
 | `test_extension_v3_vincular.py` | Pegar un enlace de otra tienda con «Vincular a» (se añade como tienda, no como producto nuevo), sin elegir crea producto aparte, y «Buscar en otras tiendas» abre las pestañas | Chromium + openssl |
+| `test_extension_v3_deteccion.py` | Detección al navegar: sugiere vincular una página de otra tienda del producto que ya sigues, solo con datos estructurados; insignia; ajuste apagado; vincular desde el aviso | Chromium + openssl |
 
 Archivos de apoyo: `comun.py` (ayudas de las pruebas del bot), `v3_comun.py` (servidor HTTPS local,
 certificado temporal y copia de la extensión para las pruebas de la v3) y `ejecutar_todo.py`

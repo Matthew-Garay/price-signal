@@ -221,7 +221,7 @@ button:focus-visible,
 
 .fila-filtros select { font-size: 12px; padding: 6px 8px; }
 
-.chips { display: flex; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .chip {
   border: 1px solid var(--borde);

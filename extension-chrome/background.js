@@ -22,6 +22,7 @@ const AJUSTES_DEFECTO = {
   escalarJs: true,
   webhook: '',
   sincronizacion: '',
+  sugerir: true,
 };
 const HISTERESIS = 0.02;                                         // banda de 2 % para re-armar el aviso de objetivo
 const TIMEOUT_RED_MS = 15000;
@@ -263,7 +264,10 @@ async function descargar(url) {
     return { bloqueado: true, motivo };
   }
   if (!respuesta.ok) return { error: true, motivo: `La página respondió ${respuesta.status}.` };
-  return { html: (await respuesta.text()).slice(0, MAX_HTML) };
+  // Algunas tiendas (p. ej. Mercado Libre) redirigen a un muro de inicio de sesión o CAPTCHA.
+  // Se marca 'muro' para que, si la lectura en ventana del navegador tampoco da precio, quede como bloqueado.
+  const muro = respuesta.redirected && /\/captcha\/|\/account-verification|\/login(?:[/?#]|$)/i.test(respuesta.url);
+  return { html: (await respuesta.text()).slice(0, MAX_HTML), muro };
 }
 
 async function descargarConReintento(url) {
@@ -344,21 +348,43 @@ async function leerEnVentana(tienda, moneda) {
     if (tabId === undefined) return { ok: false, motivo: 'No se pudo abrir la página.' };
     await esperarCarga(tabId);
     await pausa(2000);
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['parser.js'] });
-    const [inyeccion] = await chrome.scripting.executeScript({
-      target: { tabId },
-      func: (anclajes, monedaPorDefecto) => globalThis.PPParser.extraerPrecio(document, {
-        anclajes,
-        moneda: monedaPorDefecto,
-      }),
-      args: [tienda.anclajes, moneda],
-    });
-    return inyeccion?.result ?? { ok: false, motivo: 'La página no devolvió lectura.' };
+    return await extraerEnPestana(tabId, tienda, moneda);
   } catch {
     return { ok: false, motivo: 'No se pudo leer la página en el navegador.' };
   } finally {
     if (ventana?.id !== undefined) chrome.windows.remove(ventana.id).catch(() => {});
   }
+}
+
+// Lee el precio del documento que ya está abierto en una pestaña (con la sesión del propio navegador).
+async function extraerEnPestana(tabId, tienda, moneda) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['parser.js'] });
+  const [inyeccion] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (anclajes, monedaPorDefecto) => globalThis.PPParser.extraerPrecio(document, {
+      anclajes,
+      moneda: monedaPorDefecto,
+    }),
+    args: [tienda.anclajes, moneda],
+  });
+  return inyeccion?.result ?? { ok: false, motivo: 'La página no devolvió lectura.' };
+}
+
+// Pestaña activa del usuario: se lee solo cuando él pulsa "Leer pestaña abierta".
+async function leerPestanaActiva(id) {
+  const [pestana] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!pestana?.url || !/^https?:/.test(pestana.url)) return { ok: false, motivo: 'La pestaña activa no es una página web.' };
+  const productos = await leerProductos();
+  const producto = productos.find((p) => p.id === id);
+  if (!producto) return { ok: false, motivo: 'Producto no encontrado.' };
+  // Solo la página exacta de una tienda del producto: otra página del mismo sitio podría ser otro producto.
+  const url = new URL(pestana.url);
+  const tienda = producto.tiendas.find((x) => {
+    const destino = new URL(x.url);
+    return destino.origin === url.origin && destino.pathname === url.pathname;
+  });
+  if (!tienda) return { ok: false, motivo: 'Esta pestaña no es la página exacta de una tienda de este producto.' };
+  return revisarProducto(id, { tiendaId: tienda.id, tabId: pestana.id });
 }
 
 // ---------- Aplicar una lectura al historial ----------
@@ -411,7 +437,7 @@ function aplicarLectura(producto, tienda, lectura, t) {
   if (!producto.nombre && lectura.datos?.nombre) producto.nombre = lectura.datos.nombre;
 }
 
-async function revisarTienda(producto, tienda, t, ajustes) {
+async function revisarTienda(producto, tienda, t, ajustes, tabId = null) {
   tienda.host = anHost(tienda.url);
   try {
     if (!(await tienePermiso(tienda.url))) {
@@ -423,6 +449,11 @@ async function revisarTienda(producto, tienda, t, ajustes) {
       tienda.estado = 'bloqueado';
       tienda.motivo = 'robots.txt no permite leer esta página.';
       return null;
+    }
+    if (tabId !== null) {
+      const lectura = await extraerEnPestana(tabId, tienda, producto.moneda);
+      aplicarLectura(producto, tienda, lectura, t);
+      return lectura.ok ? lectura.datos?.imagen || null : null;
     }
     const descarga = await descargarConReintento(tienda.url);
     if (descarga.bloqueado) {
@@ -437,6 +468,9 @@ async function revisarTienda(producto, tienda, t, ajustes) {
     }
     let lectura = await parsearHtml(descarga.html, tienda, producto.moneda);
     if ((!lectura.ok || !lectura.validado) && !lectura.bloqueado && ajustes.escalarJs) lectura = await leerEnVentana(tienda, producto.moneda);
+    if (!lectura.ok && descarga.muro) {
+      lectura = { ok: false, bloqueado: true, motivo: 'La tienda pidió iniciar sesión o verificación; sin eso no muestra el precio.' };
+    }
     aplicarLectura(producto, tienda, lectura, t);
     return lectura.ok ? lectura.datos?.imagen || null : null;
   } catch {
@@ -569,9 +603,12 @@ async function emitirAlertas(producto, alertas, ajustes) {
   }
 }
 
+// Una sola insignia: ofertas sin revisar más sugerencias de productos al navegar.
 async function actualizarInsignia() {
   const { ofertas = 0 } = await chrome.storage.session.get('ofertas');
-  await chrome.action.setBadgeText({ text: ofertas > 0 ? String(ofertas) : '' });
+  const { sugerencias = [] } = await chrome.storage.session.get('sugerencias');
+  const total = ofertas + sugerencias.length;
+  await chrome.action.setBadgeText({ text: total > 0 ? String(total) : '' });
   await chrome.action.setBadgeBackgroundColor({ color: '#1f7a4d' });
 }
 
@@ -582,7 +619,8 @@ function programarSiguiente(producto, ajustes, t) {
 
 // ---------- Revisión de un producto ----------
 
-async function revisarProducto(id) {
+// pestana (opcional): { tiendaId, tabId } => solo esa tienda se lee desde la pestaña abierta.
+async function revisarProducto(id, pestana = null) {
   const productos = await leerProductos();
   const indice = productos.findIndex((p) => p.id === id);
   if (indice < 0) return { ok: false, motivo: 'Producto no encontrado.' };
@@ -600,7 +638,8 @@ async function revisarProducto(id) {
 
   let imagenPrincipal = null;
   for (const [i, tienda] of producto.tiendas.entries()) {
-    const imagen = await revisarTienda(producto, tienda, t, ajustes);
+    if (pestana && tienda.id !== pestana.tiendaId) continue;
+    const imagen = await revisarTienda(producto, tienda, t, ajustes, pestana ? pestana.tabId : null);
     if (i === 0) imagenPrincipal = imagen;
   }
   antes.imagenCambio = !!(imagenPrincipal && producto.imagen && imagenPrincipal !== producto.imagen);
@@ -716,6 +755,7 @@ async function guardarAjustes(cambios = {}) {
   if ('escalarJs' in cambios) limpios.escalarJs = cambios.escalarJs === true;
   if ('webhook' in cambios) limpios.webhook = esHttps(cambios.webhook) ? cambios.webhook : '';
   if ('sincronizacion' in cambios) limpios.sincronizacion = esHttps(cambios.sincronizacion) ? cambios.sincronizacion : '';
+  if ('sugerir' in cambios) limpios.sugerir = cambios.sugerir !== false;
   await chrome.storage.sync.set(limpios);
   return { ok: true, ajustes: await leerAjustes() };
 }
@@ -797,6 +837,49 @@ async function coincidenciaDe(producto) {
   if (!producto?.identificador) return null;
   const otro = (await leerProductos()).find((p) => p.id !== producto.id && p.identificador === producto.identificador);
   return otro ? { id: otro.id, nombre: otro.nombre || otro.tiendas[0].host } : null;
+}
+
+// ---------- Detección al navegar (content script detector.js) ----------
+
+const SUGERENCIAS_MAX = 20;
+
+function palabrasDe(texto) {
+  return new Set(normalizarTexto(texto).split(/[^a-z0-9]+/).filter((p) => p.length >= 2));
+}
+
+// Similitud de Jaccard entre dos nombres (0 a 1).
+function similitudNombres(a, b) {
+  const pa = palabrasDe(a);
+  const pb = palabrasDe(b);
+  if (!pa.size || !pb.size) return 0;
+  let comunes = 0;
+  for (const p of pa) if (pb.has(p)) comunes++;
+  return comunes / (pa.size + pb.size - comunes);
+}
+
+// Guarda una sugerencia solo si la página coincide con un producto que ya sigues.
+async function registrarDeteccion(datos) {
+  if (!esHttps(datos.url) || !datos.precio) return { ok: false, motivo: 'no es una página https de producto' };
+  const ajustes = await leerAjustes();
+  if (ajustes.sugerir === false) return { ok: true, sugerida: false, motivo: 'desactivado' };
+  const productos = await leerProductos();
+  if (productos.some((p) => p.tiendas.some((t) => t.url === datos.url))) {
+    return { ok: true, sugerida: false, motivo: 'ya seguido' };
+  }
+  const candidato = productos.find((p) =>
+    (datos.identificador && p.identificador === datos.identificador) ||
+    (datos.nombre && p.nombre && similitudNombres(datos.nombre, p.nombre) >= 0.6));
+  if (!candidato) return { ok: true, sugerida: false };
+
+  const { sugerencias = [] } = await chrome.storage.session.get('sugerencias');
+  const lista = [
+    { url: datos.url, nombre: datos.nombre, precio: datos.precio, productoId: candidato.id,
+      productoNombre: candidato.nombre || candidato.tiendas[0].host, t: ahora() },
+    ...sugerencias.filter((s) => s.url !== datos.url),
+  ].slice(0, SUGERENCIAS_MAX);
+  await chrome.storage.session.set({ sugerencias: lista });
+  await actualizarInsignia();
+  return { ok: true, sugerida: true };
 }
 
 function cargaWebhook(producto, alertas) {
@@ -989,12 +1072,18 @@ async function manejarMensaje(mensaje, remitente) {
     }
     case 'revisar':
       return enCola(() => revisarProducto(mensaje.id));
+    case 'leer-pestana':
+      return enCola(() => leerPestanaActiva(mensaje.id));
     case 'objetivo':
       return fijarObjetivo(mensaje.id, mensaje.valor);
     case 'eliminar':
       return eliminarProducto(mensaje.id);
     case 'ajustes':
       return guardarAjustes(mensaje.cambios);
+    case 'detectado':
+      return registrarDeteccion(mensaje);
+    case 'insignia':
+      return actualizarInsignia().then(() => ({ ok: true }));
     case 'metricas':
       return metricasDe(mensaje.id);
     case 'csv':
