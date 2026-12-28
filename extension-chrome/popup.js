@@ -847,8 +847,12 @@ function menuBusqueda(producto) {
     text: T('buscar_abrir'),
     on: {
       click: () => {
+        // La primera búsqueda se abre activa para que se vea que algo pasó; el resto en segundo plano.
+        let primera = true;
         for (const { sitio, casilla } of casillas) {
-          if (casilla.checked) chrome.tabs.create({ url: sitio.url(consulta), active: false });
+          if (!casilla.checked) continue;
+          chrome.tabs.create({ url: sitio.url(consulta), active: primera });
+          primera = false;
         }
       },
     },
@@ -1004,6 +1008,9 @@ function llenarVincular(select, preseleccion = '') {
 }
 
 function renderCapturas() {
+  // Los selectores de "Vincular a" no dependen de que haya una captura pendiente.
+  llenarVincular($('#form-guardar').elements.vincular, estado.vincularA ?? '');
+  llenarVincular($('#form-enlace').elements.vincular, estado.vincularA ?? '');
   const bloque = $('#bloque-pendiente');
   const captura = estado.capturas[0];
   bloque.hidden = !captura;
@@ -1021,7 +1028,6 @@ function renderCapturas() {
       ]));
     });
   }
-  llenarVincular($('#form-guardar').elements.vincular, estado.vincularA ?? '');
 }
 
 function renderVincular() {
@@ -1346,7 +1352,9 @@ function conectarEventos() {
       aviso(T('ed_numero_invalido'), 'error');
       return;
     }
-    void guardarNuevo({ url: formulario.elements.url.value.trim(), campos, vincularA: estado.vincularA });
+    // Si eliges un producto en "Vincular a", esta dirección es otra tienda de ese producto.
+    const vincularA = formulario.elements.vincular.value || estado.vincularA || null;
+    void guardarNuevo({ url: formulario.elements.url.value.trim(), campos, vincularA });
   });
 
   $('#fusion-si').addEventListener('click', async () => {
