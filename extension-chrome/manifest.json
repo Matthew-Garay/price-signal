@@ -22,12 +22,16 @@
     "https://*/*"
   ],
   "background": {
-    "service_worker": "background.js",
+    "service_worker": "background/service-worker.js",
     "type": "module"
   },
   "action": {
     "default_title": "Price Signal",
-    "default_popup": "popup.html"
+    "default_popup": "interfaz/popup.html"
+  },
+  "options_ui": {
+    "page": "interfaz/ajustes.html",
+    "open_in_tab": true
   },
   "icons": {
     "128": "icon.png"

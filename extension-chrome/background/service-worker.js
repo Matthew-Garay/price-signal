@@ -824,7 +824,7 @@ async function iniciarCaptura() {
   const [pestana] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!pestana?.id) return { ok: false, motivo: 'No hay una pestaña activa.' };
   if (pestana.url && !esHttps(pestana.url)) return { ok: false, motivo: 'Solo se pueden elegir precios en páginas https.' };
-  await chrome.scripting.executeScript({ target: { tabId: pestana.id }, files: ['content.js'] });
+  await chrome.scripting.executeScript({ target: { tabId: pestana.id }, files: ['interfaz/punto-y-clic.js'] });
   return { ok: true };
 }
 
@@ -853,7 +853,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.contextMenus.onClicked.addListener(async (info, pestana) => {
   if (info.menuItemId !== 'seguir-precio' || pestana?.id === undefined) return;
   if (!esHttps(pestana.url ?? '')) return;
-  await chrome.scripting.executeScript({ target: { tabId: pestana.id }, files: ['content.js'] }).catch(() => {});
+  await chrome.scripting.executeScript({ target: { tabId: pestana.id }, files: ['interfaz/punto-y-clic.js'] }).catch(() => {});
 });
 
 chrome.alarms.get(NOMBRE_ALARMA).then((alarma) => {

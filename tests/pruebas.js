@@ -1228,6 +1228,18 @@ test('el manifest apunta a archivos que existen', () => {
   }
 });
 
+test('el manifest usa la interfaz nueva y el service worker inyecta el selector nuevo', () => {
+  const manifest = JSON.parse(leer('manifest.json'));
+  assert.equal(manifest.background.service_worker, 'background/service-worker.js');
+  assert.equal(manifest.action.default_popup, 'interfaz/popup.html');
+  assert.equal(manifest.options_ui.page, 'interfaz/ajustes.html');
+  const sw = leer('background/service-worker.js');
+  const inyecciones = [...sw.matchAll(/files:\s*\['([^']+)'\]/g)].map((m) => m[1]);
+  assert.ok(inyecciones.length >= 2, 'se esperaban la captura y el menú contextual');
+  assert.ok(inyecciones.includes(CONTENT_SCRIPT), 'la captura y el menú deben inyectar el selector nuevo');
+  assert.equal(inyecciones.includes('content.js'), false, 'content.js es la versión anterior del selector');
+});
+
 test('las claves de almacenamiento que leen las páginas las escribe el service worker o los módulos de datos', () => {
   const escritores = leer('background/service-worker.js') + leer('datos/almacen.js');
   const lectores = leer('interfaz/popup.js') + leer('interfaz/ajustes.js');
