@@ -1,4 +1,4 @@
-# Textos para la ficha de la Chrome Web Store: Price Signal 3.0.0
+# Textos para la ficha de la Chrome Web Store: Price Signal 3.1.0
 
 Written for: revisores de la Chrome Web Store y usuarios que buscan la extensión.
 
@@ -17,6 +17,7 @@ Price Signal te ayuda a comprar en el momento justo. Añade los productos que te
 **Qué puedes hacer**
 
 - Añadir un producto pegando su enlace, o capturando el precio directamente en la página de la tienda.
+- Leer el precio de la página de la tienda que tienes abierta, con tu propia sesión, cuando pulsas "Leer pestaña abierta".
 - Definir un precio objetivo y recibir un aviso cuando el producto lo alcanza.
 - Recibir avisos cuando un producto llega a un mínimo histórico, baja más de tu umbral o cambia su disponibilidad.
 - Seguir el mismo producto en varias tiendas y comparar sus precios.
@@ -66,6 +67,10 @@ Inserta el lector de precios en la pestaña que tú eliges al capturar un precio
 
 Crea un documento oculto de la extensión para leer el HTML de una página con DOMParser, sin abrir ninguna ventana. Ese documento se cierra al terminar cada lectura.
 
-### Acceso a sitios de tiendas (permiso opcional, https://*/*)
+### Lectura de páginas que visitas (scripts de contenido, https://*/*)
 
-Chrome te pide permiso para cada sitio que la extensión necesita: la tienda de un producto que sigues, o el sitio de un webhook si lo configuras. La extensión no pide acceso a todos los sitios a la vez. Sin el permiso de un sitio, la extensión no se conecta a él.
+La extensión incluye un script que se ejecuta en las páginas https que visitas. Solo lee los datos estructurados de producto que la propia página publica (JSON-LD o microdatos), y los compara con los productos que ya sigues. Si hay coincidencia, guarda una sugerencia en tu navegador; si no la hay, no guarda nada. No envía nada fuera de tu equipo y puedes apagarlo en Ajustes. Sin este script no se podría sugerirte otras tiendas de tus productos.
+
+### Acceso a sitios de tiendas (permiso opcional por sitio)
+
+Chrome te pide permiso para cada sitio desde el que la extensión lee un precio: la tienda de un producto que sigues, o el sitio de un webhook si lo configuras. La extensión no pide acceso a todos los sitios a la vez. La lectura desde la pestaña abierta usa ese mismo permiso. Sin el permiso de un sitio, la extensión no se conecta a él.

@@ -1,6 +1,6 @@
 # Política de privacidad: Price Signal
 
-Última actualización: 24 de diciembre de 2026. Versión de la extensión: 3.0.0.
+Última actualización: 28 de diciembre de 2026. Versión de la extensión: 3.1.0.
 
 **Price Signal** es una extensión de Chrome que muestra el precio y el historial de los productos que tú sigues, y te avisa cuando bajan a tu precio objetivo. Funciona en tu navegador: no tiene cuentas, no tiene servidores propios y no envía tus datos a nadie.
 
@@ -63,7 +63,7 @@ Estos archivos quedan bajo tu control. Si los compartes, es tu decisión.
 
 ## Cambios frente a versiones anteriores
 
-La versión 3.0.0 no descarga listas de productos desde GitHub, no envía avisos a Telegram y no hace búsquedas de productos por su cuenta. Si usabas una versión anterior, la política de esa versión ya no aplica a esta.
+La versión 3.1.0 no descarga listas de productos desde GitHub, no envía avisos a Telegram y no hace búsquedas de productos por su cuenta. Si usabas una versión anterior, la política de esa versión ya no aplica a esta.
 
 ## Contacto
 
