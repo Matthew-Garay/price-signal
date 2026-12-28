@@ -4,5 +4,8 @@
   },
   "extDescription": {
     "message": "Acompanhe preços de produtos, veja o histórico e receba um aviso quando baixarem até o seu preço-alvo."
+  },
+  "menuSeguir": {
+    "message": "Acompanhar preço / elemento"
   }
 }

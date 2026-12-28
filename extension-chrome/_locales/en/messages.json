@@ -4,5 +4,8 @@
   },
   "extDescription": {
     "message": "Track product prices, review their history and get an alert when they drop to your target price."
+  },
+  "menuSeguir": {
+    "message": "Track price / element"
   }
 }

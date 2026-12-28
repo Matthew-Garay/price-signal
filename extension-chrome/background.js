@@ -1142,6 +1142,23 @@ chrome.runtime.onInstalled.addListener(async () => {
     await chrome.storage.sync.clear();
   }
   await chrome.alarms.create('latido', { periodInMinutes: 15 });
+  await crearMenuContextual();
+});
+
+// Clic derecho en una página https: abre el selector de precio en esa pestaña.
+async function crearMenuContextual() {
+  await new Promise((resolver) => chrome.contextMenus.removeAll(resolver));
+  chrome.contextMenus.create({
+    id: 'seguir-precio',
+    title: chrome.i18n.getMessage('menuSeguir') || 'Seguir precio / elemento',
+    contexts: ['page'],
+  });
+}
+
+chrome.contextMenus.onClicked.addListener(async (info, pestana) => {
+  if (info.menuItemId !== 'seguir-precio' || pestana?.id === undefined) return;
+  if (!esHttps(pestana.url ?? '')) return;
+  await chrome.scripting.executeScript({ target: { tabId: pestana.id }, files: ['content.js'] }).catch(() => {});
 });
 
 chrome.alarms.get('latido').then((alarma) => {

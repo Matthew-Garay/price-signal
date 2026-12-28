@@ -5,7 +5,7 @@
 - Solo en este equipo: se quitan el webhook y la sincronización. Los ajustes pasan de `chrome.storage.sync` a `chrome.storage.local`. Al actualizar, los ajustes que hubiera en la sincronización de Chrome se copian una vez.
 - Idiomas `es`, `en`, `pt` y `fr` para el nombre y la descripción de la extensión (`_locales`).
 - Permiso `unlimitedStorage` para guardar historial sin el límite de 10 MB.
-- Permiso `contextMenus` declarado, para el próximo menú contextual.
+- Menú contextual "Seguir precio / elemento": al hacer clic derecho en una página https abre el selector de precio en esa pestaña.
 
 ## Sin publicar
 
