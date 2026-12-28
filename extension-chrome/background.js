@@ -20,8 +20,6 @@ const AJUSTES_DEFECTO = {
   umbralCaida: 15,
   intervaloMin: INTERVALO.defecto,
   escalarJs: true,
-  webhook: '',
-  sincronizacion: '',
   sugerir: true,
   leerPaginasVistas: true,
 };
@@ -60,7 +58,7 @@ function enCola(tarea) {
   return resultado;
 }
 
-// ---------- Almacenamiento: local (datos), sync (ajustes), session (estado temporal) ----------
+// ---------- Almacenamiento: local (datos y ajustes, solo en este equipo), session (estado temporal) ----------
 
 async function leerProductos() {
   const { [CLAVE_PRODUCTOS]: lista } = await chrome.storage.local.get(CLAVE_PRODUCTOS);
@@ -72,7 +70,7 @@ async function guardarProductos(lista) {
 }
 
 async function leerAjustes() {
-  const guardados = await chrome.storage.sync.get(AJUSTES_DEFECTO);
+  const guardados = await chrome.storage.local.get(AJUSTES_DEFECTO);
   return { ...AJUSTES_DEFECTO, ...guardados };
 }
 
@@ -610,7 +608,6 @@ function evaluarAlertas(producto, antes, ajustes) {
 
 async function emitirAlertas(producto, alertas, ajustes) {
   if (alertas.length === 0) return;
-  if (ajustes.webhook) enviarWebhook(ajustes.webhook, cargaWebhook(producto, alertas)).catch(() => {});
   const url = urlMasBarata(producto);
   const { notifUrls = {} } = await chrome.storage.session.get('notifUrls');
   let ofertas = 0;
@@ -785,11 +782,9 @@ async function guardarAjustes(cambios = {}) {
   if ('umbralCaida' in cambios) limpios.umbralCaida = acotar(numero(cambios.umbralCaida, 15), 1, 90);
   if ('intervaloMin' in cambios) limpios.intervaloMin = acotar(numero(cambios.intervaloMin, INTERVALO.defecto), INTERVALO.min, INTERVALO.max);
   if ('escalarJs' in cambios) limpios.escalarJs = cambios.escalarJs === true;
-  if ('webhook' in cambios) limpios.webhook = esHttps(cambios.webhook) ? cambios.webhook : '';
-  if ('sincronizacion' in cambios) limpios.sincronizacion = esHttps(cambios.sincronizacion) ? cambios.sincronizacion : '';
   if ('sugerir' in cambios) limpios.sugerir = cambios.sugerir !== false;
   if ('leerPaginasVistas' in cambios) limpios.leerPaginasVistas = cambios.leerPaginasVistas !== false;
-  await chrome.storage.sync.set(limpios);
+  await chrome.storage.local.set(limpios);
   return { ok: true, ajustes: await leerAjustes() };
 }
 
@@ -864,7 +859,7 @@ function resolverMontosPendientes(producto) {
   asignarMontos(producto, pendientes);
 }
 
-// ---------- Edición, orden, fusión, importación y webhook ----------
+// ---------- Edición, orden, fusión e importación ----------
 
 async function coincidenciaDe(producto) {
   if (!producto?.identificador) return null;
@@ -913,33 +908,6 @@ async function registrarDeteccion(datos) {
   await chrome.storage.session.set({ sugerencias: lista });
   await actualizarInsignia();
   return { ok: true, sugerida: true };
-}
-
-function cargaWebhook(producto, alertas) {
-  const mejor = precioMasBajo(producto);
-  return {
-    origen: 'Price Signal',
-    producto: producto.nombre || producto.tiendas[0].host,
-    precio: mejor ? mejor.ultimo.minor / 10 ** decimalesDe(producto.moneda) : null,
-    moneda: producto.moneda ?? 'MXN',
-    url: urlMasBarata(producto),
-    alertas: alertas.map((a) => ({ tipo: a.tipo, titulo: a.titulo, mensaje: a.mensaje() })),
-    enviado: new Date().toISOString(),
-  };
-}
-
-// Solo se envía si el usuario concedió permiso al sitio del webhook.
-async function enviarWebhook(url, carga) {
-  if (!esHttps(url)) return;
-  const permiso = await chrome.permissions.contains({ origins: [`${new URL(url).origin}/*`] });
-  if (!permiso) return;
-  await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(carga),
-    credentials: 'omit',
-    signal: AbortSignal.timeout(TIMEOUT_RED_MS),
-  });
 }
 
 async function editarProducto(id, cambios) {
@@ -1166,8 +1134,13 @@ async function manejarMensaje(mensaje, remitente) {
 
 // ---------- Listeners (síncronos, nivel superior) ----------
 
+// Migración única: los ajustes que estaban en la sincronización de Chrome pasan a este equipo.
 chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.storage.sync.set(await leerAjustes());
+  const antiguos = await chrome.storage.sync.get(null).catch(() => ({}));
+  if (Object.keys(antiguos).length) {
+    await chrome.storage.local.set(antiguos);
+    await chrome.storage.sync.clear();
+  }
   await chrome.alarms.create('latido', { periodInMinutes: 15 });
 });
 

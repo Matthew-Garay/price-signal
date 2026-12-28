@@ -45,7 +45,7 @@ Price Signal muestra el precio y el historial de los productos que tú eliges se
 
 ### storage
 
-Guarda en tu navegador los productos que sigues, su historial de precios, tus precios objetivo y tus ajustes. Sin este permiso la extensión no podría recordar tu lista entre sesiones. Los datos no salen de tu navegador. Los ajustes (no tus productos) pueden sincronizarse con tu cuenta de Chrome si tienes activada la sincronización de Chrome.
+Guarda en tu navegador los productos que sigues, su historial de precios, tus precios objetivo y tus ajustes. Sin este permiso la extensión no podría recordar tu lista entre sesiones. Los datos no salen de tu navegador.
 
 ### alarms
 
@@ -73,4 +73,4 @@ La extensión incluye un script que se ejecuta en las páginas https que visitas
 
 ### Acceso a sitios de tiendas (permiso opcional por sitio)
 
-Chrome te pide permiso para cada sitio desde el que la extensión lee un precio: la tienda de un producto que sigues, o el sitio de un webhook si lo configuras. La extensión no pide acceso a todos los sitios a la vez. La lectura desde la pestaña abierta usa ese mismo permiso. Sin el permiso de un sitio, la extensión no se conecta a él.
+Chrome te pide permiso para cada sitio desde el que la extensión lee un precio: la tienda de un producto que sigues. La extensión no pide acceso a todos los sitios a la vez. La lectura desde la pestaña abierta usa ese mismo permiso. Sin el permiso de un sitio, la extensión no se conecta a él.

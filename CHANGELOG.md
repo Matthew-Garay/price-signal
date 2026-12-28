@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 4.0.0 — en curso
+
+- Solo en este equipo: se quitan el webhook y la sincronización. Los ajustes pasan de `chrome.storage.sync` a `chrome.storage.local`. Al actualizar, los ajustes que hubiera en la sincronización de Chrome se copian una vez.
+- Idiomas `es`, `en`, `pt` y `fr` para el nombre y la descripción de la extensión (`_locales`).
+- Permiso `unlimitedStorage` para guardar historial sin el límite de 10 MB.
+- Permiso `contextMenus` declarado, para el próximo menú contextual.
+
 ## Sin publicar
 
 - **Lectura automática al abrir una tienda seguida:** al abrir la página exacta de una tienda que sigues, se lee el precio sola, como mucho cada 30 minutos. Solo acepta datos estructurados, OpenGraph o un selector guardado por ti. Ajuste nuevo en Ajustes: "Leer el precio al abrir la página de una tienda que sigues".

@@ -59,14 +59,13 @@ const I18N = {
     sugerencia_texto: 'Parece el mismo producto que sigues ({producto}). En {tienda} cuesta {precio}.',
     sugerencia_vincular: 'Vincular a este producto', sugerencia_ignorar: 'Ignorar',
     aj_guardar: 'Guardar reglas', aj_integra: 'Integraciones opcionales',
-    aj_webhook: 'Webhook (https, recibe POST JSON)', guardar: 'Guardar',
-    aj_sync: 'Sincronización (raw.githubusercontent.com)', aj_probar: 'Probar',
+    guardar: 'Guardar',
     aj_datos: 'Datos', aj_export_csv: 'Exportar CSV', aj_export_resp: 'Guardar respaldo', aj_import_resp: 'Cargar respaldo',
     aj_privacidad: 'Privacidad',
     aj_priv_1: 'Tus productos, historial y ajustes se guardan solo en este navegador.',
     aj_priv_2: 'Solo se leen las páginas de los enlaces que añades, y solo con permiso del sitio.',
     aj_priv_3: 'Se respeta robots.txt. Si una tienda muestra un captcha, el producto queda como bloqueado.',
-    aj_priv_4: 'No hay cuentas ni analítica. El webhook y la sincronización se usan solo si los configuras.',
+    aj_priv_4: 'No hay cuentas, ni analítica, ni envíos fuera de este equipo.',
     rango_30: '30 días', rango_90: '90 días', rango_1a: '1 año', rango_todo: 'Todo',
     grafica_titulo: 'Historial', grafica_vacia: 'Aún no hay suficientes lecturas para dibujar la gráfica.',
     rango_min: 'Mín.', rango_max: 'Máx.', rango_sin_datos: 'Sin datos suficientes para el rango.',
@@ -97,8 +96,7 @@ const I18N = {
     sin_permiso_aviso: 'Sin permiso del sitio no se puede leer el precio. Acepta el permiso para continuar.',
     permiso_en_pestana: 'Se abrió una pestaña para conceder el permiso del sitio. Acéptalo allí y vuelve aquí.',
     sin_respuesta: 'La extensión no respondió. Intenta de nuevo.', error_generico: 'Ocurrió un error.',
-    filtro_limpio: '', reglas_ok: 'Reglas guardadas.', webhook_ok: 'Webhook guardado.',
-    sync_ok: 'Archivo leído: {n} producto(s).', sync_error: 'No se pudo leer ese archivo.',
+    filtro_limpio: '', reglas_ok: 'Reglas guardadas.',
     respaldo_ok: 'Respaldo guardado ({n} producto(s)).', respaldo_error: 'El archivo no es un respaldo válido.',
     respaldo_grande: 'El archivo es demasiado grande.',
     importado_ok: 'Importados: {n}. Omitidos: {o}.', tiendas_limite: 'Un producto admite hasta 5 tiendas.',
@@ -138,14 +136,13 @@ const I18N = {
     sugerencia_texto: 'This looks like the same product you track ({producto}). At {tienda} it costs {precio}.',
     sugerencia_vincular: 'Link to this product', sugerencia_ignorar: 'Ignore',
     aj_guardar: 'Save rules', aj_integra: 'Optional integrations',
-    aj_webhook: 'Webhook (https, receives JSON POST)', guardar: 'Save',
-    aj_sync: 'Sync (raw.githubusercontent.com)', aj_probar: 'Test',
+    guardar: 'Save',
     aj_datos: 'Data', aj_export_csv: 'Export CSV', aj_export_resp: 'Save backup', aj_import_resp: 'Load backup',
     aj_privacidad: 'Privacy',
     aj_priv_1: 'Your products, history and settings stay only in this browser.',
     aj_priv_2: 'Only the pages of the links you add are read, and only with the site permission.',
     aj_priv_3: 'robots.txt is respected. If a store shows a captcha, the product is marked as blocked.',
-    aj_priv_4: 'No accounts and no analytics. Webhook and sync are used only if you set them up.',
+    aj_priv_4: 'No accounts, no analytics, and nothing sent off this computer.',
     rango_30: '30 days', rango_90: '90 days', rango_1a: '1 year', rango_todo: 'All',
     grafica_titulo: 'History', grafica_vacia: 'Not enough readings yet to draw the chart.',
     rango_min: 'Min', rango_max: 'Max', rango_sin_datos: 'Not enough data for this range.',
@@ -176,8 +173,7 @@ const I18N = {
     sin_permiso_aviso: 'Without site permission the price cannot be read. Accept the permission to continue.',
     permiso_en_pestana: 'A tab opened to grant site access. Accept it there and come back here.',
     sin_respuesta: 'The extension did not respond. Try again.', error_generico: 'Something went wrong.',
-    filtro_limpio: '', reglas_ok: 'Rules saved.', webhook_ok: 'Webhook saved.',
-    sync_ok: 'File read: {n} product(s).', sync_error: 'That file could not be read.',
+    filtro_limpio: '', reglas_ok: 'Rules saved.',
     respaldo_ok: 'Backup saved ({n} product(s)).', respaldo_error: 'The file is not a valid backup.',
     respaldo_grande: 'The file is too large.',
     importado_ok: 'Imported: {n}. Skipped: {o}.', tiendas_limite: 'A product supports up to 5 stores.',
@@ -1231,12 +1227,12 @@ function aplicarTema() {
 async function fijarTema(tema) {
   estado.tema = tema;
   aplicarTema();
-  await chrome.storage.sync.set({ tema });
+  await chrome.storage.local.set({ tema });
 }
 
 async function fijarIdioma(idioma) {
   estado.idioma = idioma;
-  await chrome.storage.sync.set({ idioma });
+  await chrome.storage.local.set({ idioma });
   aplicarIdioma();
 }
 
@@ -1248,18 +1244,9 @@ function renderAjustes() {
   $('#aj-escalar').checked = ajustes.escalarJs !== false;
   $('#aj-sugerir').checked = ajustes.sugerir !== false;
   $('#aj-leer-vistas').checked = ajustes.leerPaginasVistas !== false;
-  $('#aj-webhook').value = ajustes.webhook || '';
-  $('#aj-sync').value = ajustes.sincronizacion || '';
   $('#aj-idioma').value = estado.idioma;
   $('#version').textContent = T('version_texto', { v: chrome.runtime.getManifest().version });
   aplicarTema();
-}
-
-function mostrarEstadoSync(texto, tipo = 'ok') {
-  const nodo = $('#aj-sync-estado');
-  nodo.textContent = texto;
-  nodo.hidden = false;
-  nodo.style.color = tipo === 'error' ? 'var(--aviso-error)' : '';
 }
 
 function exportarCsvTodo() {
@@ -1494,50 +1481,6 @@ function conectarEventos() {
     aviso(T('reglas_ok'));
   });
 
-  $('#aj-guardar-webhook').addEventListener('click', async () => {
-    const url = $('#aj-webhook').value.trim();
-    if (url) {
-      const origen = urlOrigen(url);
-      if (!origen) {
-        aviso(T('url_invalida'), 'error');
-        return;
-      }
-      if (!(await permisoOPestana(origen, { tipo: 'ajustes', cambios: { webhook: url } }))) {
-        aviso(T('permiso_en_pestana'));
-        return;
-      }
-    }
-    const respuesta = await enviar({ tipo: 'ajustes', cambios: { webhook: url } });
-    if (!respuesta.ok) aviso(respuesta.motivo, 'error');
-    else {
-      estado.ajustes = respuesta.ajustes;
-      aviso(T('webhook_ok'));
-    }
-  });
-
-  $('#aj-probar-sync').addEventListener('click', async () => {
-    const url = $('#aj-sync').value.trim();
-    const origen = urlOrigen(url);
-    if (!origen) {
-      mostrarEstadoSync(T('url_invalida'), 'error');
-      return;
-    }
-    if (!(await permisoOPestana(origen, null))) {
-      mostrarEstadoSync(T('permiso_en_pestana'));
-      return;
-    }
-    try {
-      const respuesta = await fetch(url, { credentials: 'omit', cache: 'no-store' });
-      if (!respuesta.ok) throw new Error(String(respuesta.status));
-      const datos = await respuesta.json();
-      const n = Array.isArray(datos) ? datos.length : Array.isArray(datos?.productos) ? datos.productos.length : 0;
-      mostrarEstadoSync(T('sync_ok', { n }));
-      await enviar({ tipo: 'ajustes', cambios: { sincronizacion: url } });
-    } catch {
-      mostrarEstadoSync(T('sync_error'), 'error');
-    }
-  });
-
   $('#aj-exportar-csv').addEventListener('click', exportarCsvTodo);
   $('#aj-exportar-respaldo').addEventListener('click', exportarRespaldo);
   $('#aj-importar-btn').addEventListener('click', () => $('#aj-importar').click());
@@ -1551,7 +1494,7 @@ function conectarEventos() {
 // ---------- Arranque ----------
 
 async function iniciar() {
-  const preferencias = await chrome.storage.sync.get({
+  const preferencias = await chrome.storage.local.get({
     tema: 'oscuro',
     idioma: String(navigator.language || 'es').toLowerCase().startsWith('en') ? 'en' : 'es',
   });
