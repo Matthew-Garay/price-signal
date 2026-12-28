@@ -22,6 +22,8 @@ Price Signal te ayuda a comprar en el momento justo. Añade los productos que te
 - Recibir avisos cuando un producto llega a un mínimo histórico, baja más de tu umbral o cambia su disponibilidad.
 - Seguir el mismo producto en varias tiendas y comparar sus precios.
 - Recibir una sugerencia cuando abres otra tienda de un producto que ya sigues, y vincularla con un clic. Puedes apagarlo en Ajustes.
+- Ver el precio aproximado en otra moneda, con tasas de cambio que se actualizan una vez al día.
+- Recibir un aviso en cualquier cambio de precio, además de las alertas de baja, si lo activas en Ajustes.
 - Ordenar, filtrar y etiquetar tu lista.
 - Exportar tus productos a CSV o guardar un respaldo en tu computadora.
 
@@ -42,6 +44,10 @@ https://github.com/Matthew-Garay/price-signal/blob/main/PRIVACIDAD.md
 Price Signal muestra el precio y el historial de los productos que tú eliges seguir en tiendas en línea, y te avisa cuando un producto alcanza tu precio objetivo, llega a un mínimo histórico o baja más que tu umbral. Su único propósito es el seguimiento de precios de esos productos. Los datos se guardan en tu navegador.
 
 ## Justificación de cada permiso
+
+### Tasas de cambio (open.er-api.com)
+
+La extensión tiene acceso fijo a open.er-api.com solo para descargar las tasas de cambio una vez al día, y así mostrar un precio aproximado en otra moneda. La petición no incluye tus productos, tus tiendas ni datos de tu navegador. Si no quieres esta petición, elige "Solo moneda original" en Ajustes.
 
 ### storage
 

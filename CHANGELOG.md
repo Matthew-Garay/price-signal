@@ -6,6 +6,8 @@
 - Idiomas `es`, `en`, `pt` y `fr` para el nombre y la descripción de la extensión (`_locales`).
 - Permiso `unlimitedStorage` para guardar historial sin el límite de 10 MB.
 - Menú contextual "Seguir precio / elemento": al hacer clic derecho en una página https abre el selector de precio en esa pestaña.
+- Mostrar el precio aproximado en otra moneda (USD, EUR, MXN, ARS, COP, CLP, PEN, BRL, GBP, JPY), con tasas de open.er-api.com cacheadas 24 horas. Ajuste "Mostrar también en".
+- Aviso opcional en cualquier cambio de precio ("Avisar cuando el precio cambie").
 
 ## Sin publicar
 

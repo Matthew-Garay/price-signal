@@ -192,6 +192,13 @@
           <label class="fila-campo fila-conmutador"><span data-i18n="aj_sugerir">Sugerir productos que sigues al visitar otras tiendas</span>
             <input id="aj-sugerir" type="checkbox">
           </label>
+          <label class="fila-campo"><span data-i18n="aj_moneda">Mostrar también en</span>
+            <select id="aj-moneda"></select>
+          </label>
+          <label class="fila-campo fila-conmutador"><span data-i18n="aj_aviso_cambio">Avisar cuando el precio cambie (cualquier cambio)</span>
+            <input id="aj-aviso-cambio" type="checkbox">
+          </label>
+          <p class="texto-suave pequeno" data-i18n="aj_tasas_nota">Tasas de cambio: Rates By Exchange Rate API (open.er-api.com), actualizadas cada 24 h.</p>
           <label class="fila-campo fila-conmutador"><span data-i18n="aj_leer_vistas">Leer el precio al abrir la página de una tienda que sigues</span>
             <input id="aj-leer-vistas" type="checkbox">
           </label>
@@ -227,6 +234,7 @@
   </div>
 
   <script src="metrics.js"></script>
+  <script src="monedas/moneda-cambio.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

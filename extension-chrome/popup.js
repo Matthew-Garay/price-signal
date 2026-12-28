@@ -56,6 +56,10 @@ const I18N = {
     aj_escalar: 'Leer páginas con JavaScript en ventana minimizada (Sticky Window)',
     aj_sugerir: 'Sugerir productos que sigues al visitar otras tiendas',
     aj_leer_vistas: 'Leer el precio al abrir la página de una tienda que sigues',
+    aj_moneda: 'Mostrar también en', aj_moneda_original: 'Solo moneda original',
+    aj_aviso_cambio: 'Avisar cuando el precio cambie (cualquier cambio)',
+    aj_tasas_nota: 'Tasas de cambio: Rates By Exchange Rate API (open.er-api.com), actualizadas cada 24 h.',
+    precio_equivalente: 'Aprox. {precio}',
     sugerencia_texto: 'Parece el mismo producto que sigues ({producto}). En {tienda} cuesta {precio}.',
     sugerencia_vincular: 'Vincular a este producto', sugerencia_ignorar: 'Ignorar',
     aj_guardar: 'Guardar reglas', aj_integra: 'Integraciones opcionales',
@@ -133,6 +137,10 @@ const I18N = {
     aj_escalar: 'Read JavaScript pages in a minimized window (Sticky Window)',
     aj_sugerir: 'Suggest products you track when you visit other stores',
     aj_leer_vistas: 'Read the price when you open a store page you track',
+    aj_moneda: 'Also show in', aj_moneda_original: 'Original currency only',
+    aj_aviso_cambio: 'Notify when the price changes (any change)',
+    aj_tasas_nota: 'Exchange rates: Rates By Exchange Rate API (open.er-api.com), updated every 24 h.',
+    precio_equivalente: 'Approx. {precio}',
     sugerencia_texto: 'This looks like the same product you track ({producto}). At {tienda} it costs {precio}.',
     sugerencia_vincular: 'Link to this product', sugerencia_ignorar: 'Ignore',
     aj_guardar: 'Save rules', aj_integra: 'Optional integrations',
@@ -899,8 +907,10 @@ function renderDetalle() {
     el('h2', { text: producto.nombre || producto.tiendas[0].host }),
   ]);
 
+  const equivalente = equivalenteDe(mejor, moneda);
   const bloquePrecio = el('div', { class: `precio-grande${cargandoPrecio}` }, [
     el('span', { class: 'precio', text: precioTexto }),
+    equivalente ? el('span', { class: 'texto-suave pequeno', text: equivalente }) : null,
     variacion !== null && variacion !== 0 ? el('span', { class: `pill ${variacion < 0 ? 'bajo' : 'subio'}`, text: porcentaje(variacion) }) : null,
     producto.objetivo != null ? el('span', { class: 'texto-suave pequeno', text: T('objetivo_de', { precio: dinero(producto.objetivo, moneda) }) }) : null,
     mejor && producto.tiendas.length > 1 ? el('p', { class: 'mas-barato', text: T('mas_barato', { host: mejor.host }) }) : null,
@@ -1244,6 +1254,13 @@ function renderAjustes() {
   $('#aj-escalar').checked = ajustes.escalarJs !== false;
   $('#aj-sugerir').checked = ajustes.sugerir !== false;
   $('#aj-leer-vistas').checked = ajustes.leerPaginasVistas !== false;
+  $('#aj-aviso-cambio').checked = ajustes.avisoCualquierCambio === true;
+  const selectorMoneda = $('#aj-moneda');
+  if (!selectorMoneda.options.length) {
+    const opciones = [['original', T('aj_moneda_original')], ...PSMoneda.MONEDAS_DESTINO.map((m) => [m, m])];
+    for (const [valor, texto] of opciones) selectorMoneda.append(new Option(texto, valor));
+  }
+  selectorMoneda.value = ajustes.monedaDestino || 'original';
   $('#aj-idioma').value = estado.idioma;
   $('#version').textContent = T('version_texto', { v: chrome.runtime.getManifest().version });
   aplicarTema();
@@ -1306,6 +1323,32 @@ async function importarRespaldo(archivo) {
 }
 
 // ---------- Carga y pestañas ----------
+
+// Tasas de cambio para mostrar el precio equivalente. Se piden solo si hay una moneda destino elegida.
+async function cargarTasas(destino = estado.ajustes.monedaDestino) {
+  if (!destino || destino === 'original') {
+    estado.tasas = null;
+    return;
+  }
+  const respuesta = await enviar({ tipo: 'tasas' });
+  estado.tasas = respuesta.ok ? respuesta : null;
+  if (estado.detalleId) void refrescarDetalle();
+}
+
+// Precio aproximado en la moneda elegida, o null si no aplica.
+function equivalenteDe(tienda, moneda) {
+  const destino = estado.ajustes.monedaDestino;
+  if (!tienda?.ultimo || tienda.ultimo.minor <= 0 || !moneda || !destino || destino === 'original' || !estado.tasas) return null;
+  const minor = PSMoneda.convertirMinor({
+    minor: tienda.ultimo.minor,
+    origen: moneda,
+    destino,
+    valores: estado.tasas.valores,
+    decimalesOrigen: decimalesDe(moneda),
+    decimalesDestino: decimalesDe(destino),
+  });
+  return minor === null ? null : T('precio_equivalente', { precio: dinero(minor, destino) });
+}
 
 async function cargarDatos() {
   const respuesta = await enviar({ tipo: 'listar' });
@@ -1471,6 +1514,8 @@ function conectarEventos() {
         escalarJs: $('#aj-escalar').checked,
         sugerir: $('#aj-sugerir').checked,
         leerPaginasVistas: $('#aj-leer-vistas').checked,
+        avisoCualquierCambio: $('#aj-aviso-cambio').checked,
+        monedaDestino: $('#aj-moneda').value,
       },
     });
     if (!respuesta.ok) {
@@ -1479,6 +1524,7 @@ function conectarEventos() {
     }
     estado.ajustes = respuesta.ajustes;
     aviso(T('reglas_ok'));
+    void cargarTasas();
   });
 
   $('#aj-exportar-csv').addEventListener('click', exportarCsvTodo);
@@ -1505,6 +1551,7 @@ async function iniciar() {
   conectarEventos();
   await cargarDatos();
   renderLista();
+  void cargarTasas();
   void enviar({ tipo: 'marcar-vistas' });
   await cargarCapturas();
   if (estado.capturas.length > 0) cambiarPestana('capturar');

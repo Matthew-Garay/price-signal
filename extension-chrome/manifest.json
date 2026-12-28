@@ -15,6 +15,9 @@
     "scripting",
     "offscreen"
   ],
+  "host_permissions": [
+    "https://open.er-api.com/*"
+  ],
   "optional_host_permissions": [
     "https://*/*"
   ],

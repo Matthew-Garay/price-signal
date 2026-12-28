@@ -22,7 +22,13 @@ const AJUSTES_DEFECTO = {
   escalarJs: true,
   sugerir: true,
   leerPaginasVistas: true,
+  monedaDestino: 'original',
+  avisoCualquierCambio: false,
 };
+// Tasas de cambio: una sola descarga por día, desde una API pública sin clave. Base USD.
+const URL_TASAS = 'https://open.er-api.com/v6/latest/USD';
+const BASE_TASAS = 'USD';
+const MS_DIA_TASAS = 24 * 60 * MS_MIN;
 // Lectura automática al visitar la página de una tienda seguida: cada cuánto, y de qué fuentes se acepta.
 const INTERVALO_LECTURA_VISTA_MS = 30 * MS_MIN;
 const NIVELES_CONFIABLES = new Set(['json-ld', 'microdatos', 'opengraph', 'anclaje']);
@@ -572,6 +578,13 @@ function evaluarAlertas(producto, antes, ajustes) {
       mensaje: () => `${nombre} bajó de ${formatear(antes.actual, moneda)} a ${formatear(actual, moneda)}.`,
     },
     {
+      tipo: 'cambio',
+      activo: ajustes.avisoCualquierCambio === true && actual !== null && antes.actual !== null && actual !== antes.actual,
+      estado: false,
+      titulo: 'El precio cambió',
+      mensaje: () => `${nombre} pasó de ${formatear(antes.actual, moneda)} a ${formatear(actual, moneda)}.`,
+    },
+    {
       tipo: 'stock',
       activo: stock,
       estado: false,
@@ -784,8 +797,37 @@ async function guardarAjustes(cambios = {}) {
   if ('escalarJs' in cambios) limpios.escalarJs = cambios.escalarJs === true;
   if ('sugerir' in cambios) limpios.sugerir = cambios.sugerir !== false;
   if ('leerPaginasVistas' in cambios) limpios.leerPaginasVistas = cambios.leerPaginasVistas !== false;
+  if ('monedaDestino' in cambios) {
+    const valor = String(cambios.monedaDestino ?? '').toUpperCase();
+    limpios.monedaDestino = /^[A-Z]{3}$/.test(valor) ? valor : 'original';
+  }
+  if ('avisoCualquierCambio' in cambios) limpios.avisoCualquierCambio = cambios.avisoCualquierCambio === true;
   await chrome.storage.local.set(limpios);
   return { ok: true, ajustes: await leerAjustes() };
+}
+
+// ---------- Tasas de cambio ----------
+
+// Devuelve las tasas (base USD). Usa la caché si tiene menos de 24 horas; si no hay red, usa la última que tenga.
+async function obtenerTasas() {
+  const { tasas } = await chrome.storage.local.get('tasas');
+  const ahoraMs = ahora();
+  const vigentes = tasas?.base === BASE_TASAS && tasas.valores && ahoraMs - tasas.fecha < MS_DIA_TASAS;
+  if (vigentes) return { ok: true, base: tasas.base, valores: tasas.valores, fecha: tasas.fecha, desactualizadas: false };
+  try {
+    const respuesta = await fetch(URL_TASAS, { credentials: 'omit', signal: AbortSignal.timeout(TIMEOUT_RED_MS) });
+    if (!respuesta.ok) throw new Error(String(respuesta.status));
+    const datos = await respuesta.json();
+    if (datos?.result !== 'success' || !datos.rates || typeof datos.rates !== 'object') throw new Error('formato');
+    const nuevas = { base: BASE_TASAS, fecha: ahoraMs, valores: datos.rates };
+    await chrome.storage.local.set({ tasas: nuevas });
+    return { ok: true, base: nuevas.base, valores: nuevas.valores, fecha: nuevas.fecha, desactualizadas: false };
+  } catch {
+    if (tasas?.base === BASE_TASAS && tasas.valores) {
+      return { ok: true, base: tasas.base, valores: tasas.valores, fecha: tasas.fecha, desactualizadas: true };
+    }
+    return { ok: false, motivo: 'No se pudieron descargar las tasas de cambio.' };
+  }
 }
 
 async function metricasDe(id) {
@@ -1075,6 +1117,8 @@ async function manejarMensaje(mensaje, remitente) {
       return enCola(() => revisarProducto(mensaje.id));
     case 'leer-pestana':
       return enCola(() => leerPestanaActiva(mensaje.id));
+    case 'tasas':
+      return obtenerTasas();
     case 'pagina-vista':
       return enCola(() => leerPaginaVista(remitente?.tab?.url, remitente?.tab?.id));
     case 'objetivo':

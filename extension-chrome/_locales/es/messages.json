@@ -7,5 +7,533 @@
   },
   "menuSeguir": {
     "message": "Seguir precio / elemento"
+  },
+  "marca": {
+    "message": "Price Signal"
+  },
+  "idioma_label": {
+    "message": "Idioma"
+  },
+  "tema_label": {
+    "message": "Tema"
+  },
+  "tema_cambiar": {
+    "message": "Cambiar tema"
+  },
+  "tab_watchlist": {
+    "message": "Watchlist"
+  },
+  "tab_capturar": {
+    "message": "Capturar"
+  },
+  "tab_ajustes": {
+    "message": "Ajustes"
+  },
+  "kpi_vigilados": {
+    "message": "Vigilados"
+  },
+  "kpi_oferta": {
+    "message": "En oferta"
+  },
+  "kpi_minimo": {
+    "message": "Mínimo 30d"
+  },
+  "buscar_ph": {
+    "message": "Buscar por nombre, tienda o #etiqueta"
+  },
+  "filtro_todas_tiendas": {
+    "message": "Tiendas"
+  },
+  "filtro_todas_etiquetas": {
+    "message": "Etiquetas"
+  },
+  "orden_manual": {
+    "message": "Orden manual"
+  },
+  "orden_nombre": {
+    "message": "Nombre"
+  },
+  "orden_precio": {
+    "message": "Precio"
+  },
+  "orden_cambio": {
+    "message": "Cambio"
+  },
+  "orden_actualizado": {
+    "message": "Actualizado"
+  },
+  "estado_todos": {
+    "message": "Todos"
+  },
+  "estado_cambiados": {
+    "message": "Cambiados"
+  },
+  "estado_bajo": {
+    "message": "Ha bajado"
+  },
+  "estado_subio": {
+    "message": "Ha subido"
+  },
+  "chip_oferta": {
+    "message": "En oferta"
+  },
+  "vacio_titulo": {
+    "message": "Aún no vigilas ningún producto"
+  },
+  "vacio_texto": {
+    "message": "Elige el precio en una página o pega el enlace de un producto. Te avisamos cuando baje."
+  },
+  "vacio_boton": {
+    "message": "Capturar el primer producto"
+  },
+  "sin_resultados": {
+    "message": "Ningún producto coincide con los filtros."
+  },
+  "cap_titulo": {
+    "message": "Capturar con el cursor"
+  },
+  "cap_texto": {
+    "message": "Abre la página del producto, pulsa el botón y haz clic en el precio de contado. Puedes marcar varios y luego elegir cuál guardar. Esc termina."
+  },
+  "cap_boton": {
+    "message": "Capturar precio en la página"
+  },
+  "cap_captura_iniciada": {
+    "message": "Haz clic en el precio en la página. Esc termina."
+  },
+  "cap_pendiente_titulo": {
+    "message": "Precio capturado"
+  },
+  "pendiente_host": {
+    "message": "Elegido en {host}"
+  },
+  "cap_elegir": {
+    "message": "Hay varios precios. Elige cuál guardar:"
+  },
+  "precio_n": {
+    "message": "Precio {n}"
+  },
+  "cap_vincular_nuevo": {
+    "message": "Producto nuevo"
+  },
+  "cap_vincular_a": {
+    "message": "Como tienda de: {nombre}"
+  },
+  "cap_guardar": {
+    "message": "Guardar en la watchlist"
+  },
+  "enlace_titulo": {
+    "message": "Pegar un enlace"
+  },
+  "enlace_url": {
+    "message": "Dirección del producto (https)"
+  },
+  "enlace_guardar": {
+    "message": "Seguir este enlace"
+  },
+  "campo_nombre": {
+    "message": "Nombre"
+  },
+  "campo_objetivo": {
+    "message": "Precio objetivo"
+  },
+  "campo_envio": {
+    "message": "Envío"
+  },
+  "campo_impuestos": {
+    "message": "Impuestos no incluidos"
+  },
+  "campo_vincular": {
+    "message": "Vincular a"
+  },
+  "campo_etiquetas": {
+    "message": "Etiquetas (separadas por coma)"
+  },
+  "campo_kw_oblig": {
+    "message": "Palabras obligatorias"
+  },
+  "campo_kw_excl": {
+    "message": "Palabras excluidas"
+  },
+  "fusion_si": {
+    "message": "Fusionar"
+  },
+  "fusion_no": {
+    "message": "Dejar separados"
+  },
+  "fusion_texto": {
+    "message": "Parece el mismo producto que «{nombre}» (mismo código de producto). ¿Fusionarlos?"
+  },
+  "aj_prefs": {
+    "message": "Preferencias"
+  },
+  "aj_tema_oscuro": {
+    "message": "Oscuro"
+  },
+  "aj_tema_claro": {
+    "message": "Claro"
+  },
+  "aj_revision": {
+    "message": "Revisión y alertas"
+  },
+  "aj_frecuencia": {
+    "message": "Frecuencia de revisión"
+  },
+  "aj_rearme": {
+    "message": "Volver a avisar"
+  },
+  "int_1h": {
+    "message": "Cada 1 h"
+  },
+  "int_3h": {
+    "message": "Cada 3 h"
+  },
+  "int_6h": {
+    "message": "Cada 6 h"
+  },
+  "int_12h": {
+    "message": "Cada 12 h"
+  },
+  "int_24h": {
+    "message": "Cada 24 h"
+  },
+  "int_3d": {
+    "message": "Cada 3 días"
+  },
+  "int_5d": {
+    "message": "Cada 5 días"
+  },
+  "rearme_una": {
+    "message": "Una vez"
+  },
+  "rearme_1h": {
+    "message": "Cada 1 h"
+  },
+  "rearme_6h": {
+    "message": "Cada 6 h"
+  },
+  "rearme_24h": {
+    "message": "Cada 24 h"
+  },
+  "rearme_global": {
+    "message": "Usar la regla global"
+  },
+  "aj_umbral": {
+    "message": "Aviso por caída (%)"
+  },
+  "aj_escalar": {
+    "message": "Leer páginas con JavaScript en ventana minimizada (Sticky Window)"
+  },
+  "aj_sugerir": {
+    "message": "Sugerir productos que sigues al visitar otras tiendas"
+  },
+  "aj_leer_vistas": {
+    "message": "Leer el precio al abrir la página de una tienda que sigues"
+  },
+  "aj_moneda": {
+    "message": "Mostrar también en"
+  },
+  "aj_moneda_original": {
+    "message": "Solo moneda original"
+  },
+  "aj_aviso_cambio": {
+    "message": "Avisar cuando el precio cambie (cualquier cambio)"
+  },
+  "aj_tasas_nota": {
+    "message": "Tasas de cambio: Rates By Exchange Rate API (open.er-api.com), actualizadas cada 24 h."
+  },
+  "precio_equivalente": {
+    "message": "Aprox. {precio}"
+  },
+  "sugerencia_texto": {
+    "message": "Parece el mismo producto que sigues ({producto}). En {tienda} cuesta {precio}."
+  },
+  "sugerencia_vincular": {
+    "message": "Vincular a este producto"
+  },
+  "sugerencia_ignorar": {
+    "message": "Ignorar"
+  },
+  "aj_guardar": {
+    "message": "Guardar reglas"
+  },
+  "aj_integra": {
+    "message": "Integraciones opcionales"
+  },
+  "guardar": {
+    "message": "Guardar"
+  },
+  "aj_datos": {
+    "message": "Datos"
+  },
+  "aj_export_csv": {
+    "message": "Exportar CSV"
+  },
+  "aj_export_resp": {
+    "message": "Guardar respaldo"
+  },
+  "aj_import_resp": {
+    "message": "Cargar respaldo"
+  },
+  "aj_privacidad": {
+    "message": "Privacidad"
+  },
+  "aj_priv_1": {
+    "message": "Tus productos, historial y ajustes se guardan solo en este navegador."
+  },
+  "aj_priv_2": {
+    "message": "Solo se leen las páginas de los enlaces que añades, y solo con permiso del sitio."
+  },
+  "aj_priv_3": {
+    "message": "Se respeta robots.txt. Si una tienda muestra un captcha, el producto queda como bloqueado."
+  },
+  "aj_priv_4": {
+    "message": "No hay cuentas, ni analítica, ni envíos fuera de este equipo."
+  },
+  "rango_30": {
+    "message": "30 días"
+  },
+  "rango_90": {
+    "message": "90 días"
+  },
+  "rango_1a": {
+    "message": "1 año"
+  },
+  "rango_todo": {
+    "message": "Todo"
+  },
+  "grafica_titulo": {
+    "message": "Historial"
+  },
+  "grafica_vacia": {
+    "message": "Aún no hay suficientes lecturas para dibujar la gráfica."
+  },
+  "rango_min": {
+    "message": "Mín."
+  },
+  "rango_max": {
+    "message": "Máx."
+  },
+  "rango_sin_datos": {
+    "message": "Sin datos suficientes para el rango."
+  },
+  "objetivo_de": {
+    "message": "Objetivo: {precio}"
+  },
+  "en_objetivo": {
+    "message": "En objetivo"
+  },
+  "stats_minimo": {
+    "message": "Mínimo histórico"
+  },
+  "stats_maximo": {
+    "message": "Máximo histórico"
+  },
+  "stats_ref30": {
+    "message": "Referencia 30 días"
+  },
+  "stats_prom30": {
+    "message": "Promedio 30 días"
+  },
+  "stats_prom90": {
+    "message": "Promedio 90 días"
+  },
+  "stats_prom1a": {
+    "message": "Promedio 1 año"
+  },
+  "stats_todo": {
+    "message": "Promedio total"
+  },
+  "stats_costo": {
+    "message": "Costo total"
+  },
+  "tiendas_titulo": {
+    "message": "Tiendas"
+  },
+  "agotado": {
+    "message": "Agotado"
+  },
+  "sin_precio": {
+    "message": "Sin precio"
+  },
+  "est_ok": {
+    "message": "Vigente"
+  },
+  "est_sin_verificar": {
+    "message": "Sin verificar"
+  },
+  "est_por_verificar": {
+    "message": "Por verificar"
+  },
+  "est_bloqueado": {
+    "message": "Bloqueado"
+  },
+  "est_sin_precio": {
+    "message": "Sin precio"
+  },
+  "est_sin_permiso": {
+    "message": "Sin permiso"
+  },
+  "est_sin_coincidencia": {
+    "message": "No coincide"
+  },
+  "est_moneda_distinta": {
+    "message": "Otra moneda"
+  },
+  "est_error": {
+    "message": "Error"
+  },
+  "est_pendiente": {
+    "message": "Pendiente"
+  },
+  "volver": {
+    "message": "Volver"
+  },
+  "editar": {
+    "message": "Editar"
+  },
+  "revisar": {
+    "message": "Revisar ahora"
+  },
+  "eliminar": {
+    "message": "Eliminar"
+  },
+  "eliminar_confirmar": {
+    "message": "Confirmar"
+  },
+  "leer_pestana": {
+    "message": "Leer pestaña abierta"
+  },
+  "leer_pestana_ok": {
+    "message": "Precio leído de la pestaña abierta."
+  },
+  "anadir_tienda": {
+    "message": "Añadir tienda"
+  },
+  "buscar_tiendas": {
+    "message": "Buscar en otras tiendas"
+  },
+  "cancelar": {
+    "message": "Cancelar"
+  },
+  "quitar": {
+    "message": "Quitar"
+  },
+  "buscar_nota": {
+    "message": "Se abren en pestañas nuevas. Price Signal no lee estas páginas; tú decides cuáles abrir."
+  },
+  "buscar_abrir": {
+    "message": "Abrir seleccionadas"
+  },
+  "quitar_bloqueado": {
+    "message": "Para quitar la única tienda, elimina el producto."
+  },
+  "ed_nombre": {
+    "message": "Nombre"
+  },
+  "ed_envio": {
+    "message": "Envío"
+  },
+  "ed_impuestos": {
+    "message": "Impuestos no incluidos"
+  },
+  "ed_objetivo": {
+    "message": "Precio objetivo"
+  },
+  "ed_etiquetas": {
+    "message": "Etiquetas"
+  },
+  "ed_kw_oblig": {
+    "message": "Palabras obligatorias"
+  },
+  "ed_kw_excl": {
+    "message": "Palabras excluidas"
+  },
+  "ed_intervalo": {
+    "message": "Frecuencia"
+  },
+  "ed_umbral": {
+    "message": "Aviso por caída (%)"
+  },
+  "ed_rearme": {
+    "message": "Volver a avisar"
+  },
+  "ed_guardar": {
+    "message": "Guardar cambios"
+  },
+  "ed_global": {
+    "message": "Global"
+  },
+  "ed_numero_invalido": {
+    "message": "Revisa los importes: usa solo números."
+  },
+  "csv": {
+    "message": "CSV"
+  },
+  "csv_ok": {
+    "message": "CSV descargado."
+  },
+  "mas_barato": {
+    "message": "Más barato en {host}"
+  },
+  "mas_barato_etiqueta": {
+    "message": "Más barato"
+  },
+  "cargando": {
+    "message": "Cargando…"
+  },
+  "revisado_ok": {
+    "message": "Revisión terminada."
+  },
+  "producto_eliminado": {
+    "message": "Producto eliminado."
+  },
+  "guardado_ok": {
+    "message": "Guardado en tu watchlist."
+  },
+  "ya_existe": {
+    "message": "Ese enlace ya estaba en tu watchlist."
+  },
+  "captura_pendiente_guardada": {
+    "message": "Precio guardado."
+  },
+  "url_invalida": {
+    "message": "La dirección debe empezar con https://"
+  },
+  "sin_permiso_aviso": {
+    "message": "Sin permiso del sitio no se puede leer el precio. Acepta el permiso para continuar."
+  },
+  "permiso_en_pestana": {
+    "message": "Se abrió una pestaña para conceder el permiso del sitio. Acéptalo allí y vuelve aquí."
+  },
+  "sin_respuesta": {
+    "message": "La extensión no respondió. Intenta de nuevo."
+  },
+  "error_generico": {
+    "message": "Ocurrió un error."
+  },
+  "filtro_limpio": {
+    "message": ""
+  },
+  "reglas_ok": {
+    "message": "Reglas guardadas."
+  },
+  "respaldo_ok": {
+    "message": "Respaldo guardado ({n} producto(s))."
+  },
+  "respaldo_error": {
+    "message": "El archivo no es un respaldo válido."
+  },
+  "respaldo_grande": {
+    "message": "El archivo es demasiado grande."
+  },
+  "importado_ok": {
+    "message": "Importados: {n}. Omitidos: {o}."
+  },
+  "tiendas_limite": {
+    "message": "Un producto admite hasta 5 tiendas."
+  },
+  "version_texto": {
+    "message": "Price Signal {v}"
   }
 }
