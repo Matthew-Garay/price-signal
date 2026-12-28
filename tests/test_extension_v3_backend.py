@@ -21,6 +21,7 @@ def main():
         f"--disable-extensions-except={comun.EXT}",
         f"--load-extension={comun.EXT}",
         "--host-resolver-rules=MAP prueba.local 127.0.0.1",
+        "--lang=es-ES",
         "--ignore-certificate-errors",
     ]
     with sync_playwright() as p:
@@ -116,22 +117,21 @@ def main():
         t_sin = buscar(r["id"])["tiendas"][0]
         verificar("página sin precio no queda ok", t_sin["estado"] not in ("ok", "sin verificar"), t_sin["estado"])
 
-        # 10. Selector visual: anclaje dentro de shadowRoot abierto
+        # 10. Selector visual: se inyecta como lo hace el popup (interfaz/punto-y-clic.js). El anclaje elegido
+        # queda en la sesión, y el lector del precio (parser.js) lo lee dentro de un shadow root abierto.
         page = ctx.new_page()
-        page.add_init_script("window.chrome = {runtime: {sendMessage: (m) => { window.__msg = m; return Promise.resolve(); }}};")
         page.goto(f"{base}/picker")
-        page.add_script_tag(path=str(comun.EXT / "content.js"))
-        xy = page.evaluate("""() => {
-            const r = document.getElementById('sh').shadowRoot.querySelector('.sp').getBoundingClientRect();
-            return [r.x + r.width / 2, r.y + r.height / 2];
-        }""")
-        page.mouse.move(xy[0], xy[1])
-        page.mouse.click(xy[0], xy[1])
+        tab = comun.pestana_id(probador, f"{base}/picker")
+        comun.inyectar_selector(probador, tab)
+        page.wait_for_timeout(300)
+        comun.clic_en(page, "document.getElementById('sh').shadowRoot.querySelector('.sp')")
         page.keyboard.press("Escape")
-        page.add_script_tag(path=str(comun.EXT / "parser.js"))
-        anclaje = page.evaluate("() => window.__msg && window.__msg.anclajes")
-        verificar("selector visual guarda un anclaje", bool(anclaje), str(anclaje))
+        page.wait_for_timeout(800)
+        capturado = comun.capturas_de(probador).get(f"captura:{tab}") or {}
+        anclaje = capturado.get("anclajes") or []
+        verificar("selector visual guarda un anclaje", bool(anclaje), str(capturado))
         if anclaje:
+            page.add_script_tag(path=str(comun.EXT / "parser.js"))
             lectura = page.evaluate("(a) => PPParser.extraerPrecio(document, {anclajes: a})", anclaje)
             verificar("anclaje en shadow DOM lee 777.00 = 77700",
                       lectura.get("ok") and lectura["precio"]["minor"] == 77700, str(lectura))

@@ -145,6 +145,42 @@ def imagen_png(ancho, alto):
     return b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", ihdr) + trozo(b"IDAT", zlib.compress(bytes(crudo))) + trozo(b"IEND", b"")
 
 
+def pestana_id(probador, url):
+    """Id de la pestaña abierta en `url`. La extensión no tiene el permiso 'tabs', así que se lee location.href
+    en cada pestaña a la que sí puede inyectar código."""
+    return probador.evaluate("""async (url) => {
+        for (const pestana of await chrome.tabs.query({})) {
+            try {
+                const [resultado] = await chrome.scripting.executeScript({ target: { tabId: pestana.id }, func: () => location.href });
+                if (resultado && resultado.result === url) return pestana.id;
+            } catch (error) {
+                // Pestañas que la extensión no puede leer (por ejemplo, otras páginas de la extensión).
+            }
+        }
+        return null;
+    }""", url)
+
+
+def inyectar_selector(probador, tab_id):
+    """Inyecta el selector visual igual que el botón Capturar del popup (interfaz/punto-y-clic.js)."""
+    probador.evaluate("""async (id) => {
+        await chrome.scripting.executeScript({ target: { tabId: id }, files: ['interfaz/punto-y-clic.js'] });
+    }""", tab_id)
+
+
+def clic_en(pagina, elemento_js):
+    """Clic real del ratón en el centro de un elemento (puede estar dentro de un shadow root)."""
+    xy = pagina.evaluate(f"() => {{ const r = ({elemento_js}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }}")
+    pagina.mouse.move(xy[0], xy[1])
+    pagina.mouse.click(xy[0], xy[1])
+
+
+def capturas_de(probador):
+    """Capturas guardadas por el selector (claves captura:<id de pestaña>) en la sesión de la extensión."""
+    sesion = probador.evaluate("() => chrome.storage.session.get(null)")
+    return {clave: valor for clave, valor in sesion.items() if clave.startswith("captura:")}
+
+
 def iniciar_servidor(puerto=0):
     servidor = ThreadingHTTPServer(("127.0.0.1", puerto), Servidor)
     contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

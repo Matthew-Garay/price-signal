@@ -19,6 +19,7 @@ def main():
     base = f"https://prueba.local:{puerto}"
     args = [
         f"--disable-extensions-except={comun.EXT}",
+        "--lang=es-ES",
         f"--load-extension={comun.EXT}",
         "--host-resolver-rules=MAP prueba.local 127.0.0.1",
         "--ignore-certificate-errors",
@@ -71,7 +72,7 @@ def main():
 
         # 5. Vincular desde el popup agrega la tienda al producto y quita la sugerencia
         pop = ctx.new_page()
-        pop.goto(f"chrome-extension://{ext_id}/popup.html")
+        pop.goto(f"chrome-extension://{ext_id}/interfaz/popup.html")
         pop.wait_for_selector("#sugerencias:not([hidden])", timeout=15000)
         verificar("el popup muestra el aviso con el producto sugerido",
                   "Audifonos Demo XM5" in pop.inner_text("#sugerencia-texto"), pop.inner_text("#sugerencia-texto"))

@@ -40,7 +40,8 @@ Instalación local: `pip install -r requirements.txt` y luego `python -m playwri
 
 ```
 python tests/ejecutar_todo.py
-node --test tests/test_parser_metrics.mjs
+node --test tests/pruebas.js
+node --test tests/test_parser.mjs
 ```
 
 Las pruebas de la extensión usan Chromium y un servidor HTTPS local. El detalle está en [tests/README.md](tests/README.md).

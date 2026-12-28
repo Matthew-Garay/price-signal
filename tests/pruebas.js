@@ -38,12 +38,6 @@ const ALERTAS = await modulo('background/alertas.js');
 const COLA = await modulo('background/cola.js');
 const REVISION = await modulo('background/revision.js');
 
-// Código anterior, que la versión nueva debe igualar (son scripts clásicos que dejan globales).
-await modulo('metrics.js');
-await modulo('monedas/moneda-cambio.js');
-const METRICAS_ANTIGUAS = globalThis.PPMetrics;
-const MONEDA_ANTIGUA = globalThis.PSMoneda;
-
 // ============================================================
 // 1. Módulos puros
 // ============================================================
@@ -100,22 +94,6 @@ test('numeroGlobal devuelve una expresión nueva en cada llamada (no comparte la
 
 // ---------- extraccion/moneda-cambio.js ----------
 
-test('la conversión coincide con la versión anterior (monedas/moneda-cambio.js) en una malla completa', () => {
-  const valores = { USD: 1, MXN: 17.5, EUR: 0.9, JPY: 150, ARS: 1000, BRL: 5.2, COP: 4100, CLP: 950, PEN: 3.7, GBP: 0.79 };
-  const monedas = Object.keys(valores);
-  for (const origen of monedas) {
-    for (const destino of [...monedas, 'XXX']) {
-      for (const minor of [1, 999, 12345, 987654]) {
-        for (const [dO, dD] of [[2, 2], [2, 0], [0, 2], [0, 0]]) {
-          const args = { minor, origen, destino, valores, decimalesOrigen: dO, decimalesDestino: dD };
-          assert.equal(CM.convertirMinor(args), MONEDA_ANTIGUA.convertirMinor(args), JSON.stringify(args));
-        }
-      }
-    }
-  }
-  assert.deepEqual([...CM.MONEDAS_DESTINO], [...MONEDA_ANTIGUA.MONEDAS_DESTINO]);
-});
-
 test('convertirMinor rechaza entradas sin tasa o no válidas', () => {
   assert.equal(CM.convertirMinor({ minor: 100, origen: 'USD', destino: 'MXN', valores: {}, decimalesOrigen: 2, decimalesDestino: 2 }), null);
   assert.equal(CM.convertirMinor({ minor: 0, origen: 'USD', destino: 'MXN', valores: { USD: 1, MXN: 17 }, decimalesOrigen: 2, decimalesDestino: 2 }), null);
@@ -133,12 +111,10 @@ test('agregarLectura solo guarda cambios de precio', () => {
 });
 
 test('una lectura en el mismo minuto reemplaza el punto y no deja duplicados', () => {
-  // Caso que metrics.js no cubre: 200 y luego 100 en el mismo minuto, con 100 antes.
+  // Caso de la versión anterior (metrics.js) que dejaba un punto duplicado: 200 y luego 100 en el mismo minuto.
   const serie = [[1, 100], [2, 200]];
   assert.deepEqual(H.agregarLectura(serie, 2 * 60_000 + 5, 100), [[1, 100]]);
   assert.deepEqual(H.agregarLectura(serie, 2 * 60_000 + 5, 300), [[1, 100], [2, 300]]);
-  // metrics.js sí deja el duplicado: se documenta la diferencia a propósito.
-  assert.deepEqual(METRICAS_ANTIGUAS.agregarLectura(serie, 2 * 60_000 + 5, 100), [[1, 100], [2, 100]]);
 });
 
 test('sin stock (-1) entra al historial; 0, decimales, negativos y NaN no', () => {
@@ -161,40 +137,6 @@ test('compactarLecturas ordena, quita repetidos y no modifica la entrada', () =>
   ];
   assert.deepEqual(H.compactarLecturas(lecturas), [[0, 500], [1, 400], [3, 500], [4, -1]]);
   assert.equal(lecturas[0].tMs, 3 * 60_000, 'la entrada no se modifica');
-});
-
-// Serie pseudoaleatoria reproducible (generador lineal con semilla).
-function serieAleatoria(semilla, n) {
-  let x = semilla;
-  const aleatorio = () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
-  let t = 1_700_000_000_000;
-  const lecturas = [];
-  for (let i = 0; i < n; i++) {
-    t += Math.floor(aleatorio() * 3 * 24 * 60 * 60 * 1000) + 60_000;
-    lecturas.push({ tMs: t, precio: aleatorio() < 0.1 ? -1 : 1000 + Math.floor(aleatorio() * 5) * 100 });
-  }
-  return lecturas;
-}
-
-test('paridad con metrics.js en mínimo, máximo, valorEn, promedio y recorte (40 series)', () => {
-  for (let semilla = 1; semilla <= 40; semilla++) {
-    const lecturas = serieAleatoria(semilla, 60);
-    let serie = [];
-    let serieAnterior = [];
-    for (const { tMs, precio } of lecturas) {
-      serie = H.agregarLectura(serie, tMs, precio);
-      serieAnterior = METRICAS_ANTIGUAS.agregarLectura(serieAnterior, tMs, precio);
-    }
-    assert.deepEqual(serie, serieAnterior, `semilla ${semilla}`);
-    const ahora = lecturas[lecturas.length - 1].tMs + 3600_000;
-    assert.equal(H.minimoHistorico(serie), METRICAS_ANTIGUAS.minimoHistorico(serie));
-    assert.equal(H.maximoHistorico(serie), METRICAS_ANTIGUAS.maximoHistorico(serie));
-    assert.equal(H.valorEn(serie, ahora - 90 * 86_400_000), METRICAS_ANTIGUAS.valorEn(serie, ahora - 90 * 86_400_000));
-    for (const dias of [30, 90, 365, null]) {
-      assert.equal(H.promedioDiario(serie, ahora, dias), METRICAS_ANTIGUAS.promedioDiario(serie, ahora, dias), `promedio ${dias}`);
-    }
-    assert.deepEqual(H.recortarHistorial(serie, ahora, 30), METRICAS_ANTIGUAS.recortarHistorial(serie, ahora, 30));
-  }
 });
 
 test('el historial sin stock no cuenta en mínimos ni máximos', () => {
@@ -850,6 +792,73 @@ test('programarSiguiente: el intervalo del producto manda sobre el global, con v
   const p = { intervaloMin: 60 };
   REVISION.programarSiguiente(p, { intervaloMin: 360 }, 0, () => 0.5);
   assert.ok(Math.abs(p.proximaRevision - 60 * 60_000 * 1.05) < 1);
+});
+
+// ---------- Casos de las pruebas anteriores de monedas y métricas (versión anterior) ----------
+
+const VALORES = { USD: 1, MXN: 17.5, EUR: 0.9, JPY: 150 };
+const conversion = (args) => CM.convertirMinor({ valores: VALORES, decimalesOrigen: 2, decimalesDestino: 2, ...args });
+
+test('conversión: USD a MXN, cruzada entre no base, JPY, redondeo y casos sin resultado', () => {
+  assert.equal(conversion({ minor: 1000, origen: 'USD', destino: 'MXN' }), 17500);
+  assert.equal(conversion({ minor: 1750, origen: 'MXN', destino: 'EUR' }), 90);
+  assert.equal(conversion({ minor: 1000, origen: 'USD', destino: 'JPY', decimalesDestino: 0 }), 1500);
+  assert.equal(conversion({ minor: 1, origen: 'USD', destino: 'MXN' }), 18);
+  assert.equal(conversion({ minor: 1000, origen: 'MXN', destino: 'MXN' }), null);
+  assert.equal(conversion({ minor: 1000, origen: 'USD', destino: 'ARS' }), null);
+  assert.equal(conversion({ minor: -1, origen: 'USD', destino: 'MXN' }), null);
+  assert.equal(conversion({ minor: null, origen: 'USD', destino: 'MXN' }), null);
+  assert.equal(conversion({ minor: 0, origen: 'USD', destino: 'MXN' }), null);
+  assert.equal(conversion({ minor: 1000, origen: 'USD', destino: 'MXN', valores: null }), null);
+  assert.equal(conversion({ minor: 1000, origen: null, destino: 'MXN' }), null);
+});
+
+test('monedas destino incluyen las principales', () => {
+  for (const moneda of ['USD', 'EUR', 'MXN', 'ARS', 'COP', 'CLP']) assert.ok(CM.MONEDAS_DESTINO.includes(moneda), moneda);
+});
+
+const DIA = 86400000;
+const AHORA = Date.UTC(2026, 11, 23);
+const tiempo = (dias) => AHORA + dias * DIA;
+const minutoDe = (dias) => Math.floor(tiempo(dias) / 60000);
+
+test('historial: el omnibus de 30 días excluye la lectura actual y toma el precio vigente al inicio', () => {
+  let serie = [];
+  serie = H.agregarLectura(serie, tiempo(-10), 100000);
+  serie = H.agregarLectura(serie, tiempo(-5), 50000);
+  serie = H.agregarLectura(serie, tiempo(-1), 70000);
+  assert.equal(H.omnibus30d(serie, tiempo(0)), 50000);
+  const fija = [[minutoDe(-40), 50000], [minutoDe(-10), 90000], [minutoDe(-1), 70000]];
+  assert.equal(H.omnibus30d(fija, tiempo(0)), 50000);
+});
+
+test('historial: promedio diario con relleno hacia adelante (5 días a 100000 y 6 a 50000 = 72727)', () => {
+  assert.equal(H.promedioDiario([[minutoDe(-10), 100000], [minutoDe(-5), 50000]], tiempo(0), null), 72727);
+});
+
+test('historial: sin stock no cuenta como mínimo; recortar conserva el precio vigente al inicio de la ventana', () => {
+  assert.equal(H.minimoHistorico([[minutoDe(-10), 100000], [minutoDe(-5), -1]]), 100000);
+  assert.equal(H.recortarHistorial([[minutoDe(-500), 7], [minutoDe(-50), 9]], tiempo(0), 400)[0][1], 7);
+});
+
+test('historial: variación porcentual, oferta por objetivo y costo total', () => {
+  const e = H.estadisticas([[minutoDe(-10), 100000], [minutoDe(-1), 85000]], tiempo(0), { objetivo: 90000 });
+  assert.equal(e.deltaPct, -15);
+  assert.equal(e.enOferta, true);
+  assert.equal(H.estadisticas([[0, 1000]], tiempo(0), { envio: 100, impuestos: 50 }).costoTotal, 1150);
+});
+
+test('revisión: lecturas sospechosas por caída fuerte, confirmación, aceptación y sin stock', () => {
+  const serie = [[minutoDe(-10), 100000], [minutoDe(-5), 50000]];
+  assert.equal(REVISION.evaluarLectura(serie, 10000).accion, 'por_verificar');
+  assert.equal(REVISION.evaluarLectura(serie, 10500, { p: 10000 }).accion, 'confirmar');
+  assert.equal(REVISION.evaluarLectura(serie, 40000).accion, 'aceptar');
+  assert.equal(REVISION.evaluarLectura(serie, -1).accion, 'aceptar');
+});
+
+test('exportación: CSV de una tienda con una línea por lectura más el encabezado', () => {
+  const csv = X.csvTienda({ nombre: 'Producto', moneda: 'MXN' }, { serie: [[minutoDe(-1), 469900], [minutoDe(0), -1]] });
+  assert.equal(csv.split('\n').length, 3);
 });
 
 // ============================================================

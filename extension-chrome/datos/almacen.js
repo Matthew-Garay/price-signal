@@ -1,7 +1,7 @@
 // Price Signal · datos/almacen.js
 // Único punto de acceso a chrome.storage para productos, ajustes y tasas de cambio.
-// Las claves, los límites y los valores por defecto son los mismos que usa background.js, así que los datos
-// guardados por versiones anteriores siguen sirviendo sin migración.
+// Las claves, los límites y los valores por defecto son los mismos que usaba la versión anterior (background.js),
+// así que los datos guardados por versiones anteriores siguen sirviendo sin migración.
 //
 // Todas las funciones reciben el área de almacenamiento como último argumento (por defecto
 // chrome.storage.local), para poder probarlas sin Chrome.

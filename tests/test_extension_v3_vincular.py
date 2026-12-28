@@ -22,6 +22,7 @@ def main():
     base = f"https://prueba.local:{puerto}"
     args = [
         f"--disable-extensions-except={comun.EXT}",
+        "--lang=es-ES",
         f"--load-extension={comun.EXT}",
         "--host-resolver-rules=MAP prueba.local 127.0.0.1",
         "--ignore-certificate-errors",
@@ -44,7 +45,7 @@ def main():
         verificar("producto A creado con una tienda", len(listar()) == 1 and len(listar()[0]["tiendas"]) == 1)
 
         pop = ctx.new_page()
-        pop.goto(f"chrome-extension://{ext_id}/popup.html")
+        pop.goto(f"chrome-extension://{ext_id}/interfaz/popup.html")
         pop.wait_for_selector("#vacio", state="hidden", timeout=15000)
         pop.click('.pestana[data-pestana="capturar"]')
 
@@ -77,9 +78,9 @@ def main():
         # Buscar en otras tiendas: abre las búsquedas seleccionadas en pestañas nuevas (la primera activa)
         paginas_antes = len(ctx.pages)
         pop.reload()
-        pop.wait_for_selector(".tarjeta", timeout=15000)
+        pop.wait_for_selector(".fila", timeout=15000)
         pop.click('.pestana[data-pestana="watchlist"]')
-        pop.click(".tarjeta:has-text(\"Audifonos\")")
+        pop.click(".fila:has-text(\"Audifonos\")")
         pop.wait_for_selector("#vista-detalle:not([hidden])")
         pop.click('#vista-detalle .acciones button:has-text("Buscar en otras tiendas")')
         pop.click('#vista-detalle button:has-text("Abrir seleccionadas")')

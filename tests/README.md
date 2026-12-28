@@ -29,12 +29,26 @@ Una sola prueba:
 python tests/test_bot_alertas.py
 ```
 
-Pruebas unitarias del parser y de las métricas de la extensión (`extension-chrome/`), con Node 18 o superior.
-No las ejecuta `ejecutar_todo.py`:
+Pruebas de la extensión (`extension-chrome/`) con Node 18 o superior. No las ejecuta `ejecutar_todo.py`:
 
 ```
-node --test tests/test_parser_metrics.mjs
+node --test tests/pruebas.js
+node --test tests/test_parser.mjs
 ```
+
+- `pruebas.js`: módulos de monedas, historial, almacén, exportación, heurística, estructurados, selector,
+  IA (sin red), alertas, cola y revisión; service worker con `chrome` simulado; y comprobaciones de coherencia entre
+  páginas, mensajes, locales, imports, manifest y content script.
+- `test_parser.mjs`: parser de precios (`parser.js`), que usan el detector, la captura y la lectura offscreen.
+
+Para la extracción sobre páginas reales (captcha, Shadow DOM, datos estructurados), `tienda-prueba.html` corre
+19 escenarios en Chromium. Sirve la raíz del proyecto por HTTP y abre la página:
+
+```
+python -m http.server 8000
+```
+
+Luego abre `http://localhost:8000/tests/tienda-prueba.html`. El resultado aparece en la página y en `window.__resultado`.
 
 Cada archivo termina con `TODAS OK (n comprobaciones)` o lista las comprobaciones que fallaron,
 y sale con código 1 si algo falla.
@@ -50,7 +64,7 @@ y sale con código 1 si algo falla.
 | `test_bot_integracion.py` | Seis revisiones seguidas con tres tiendas en un servidor local: caída sospechosa, confirmación, tienda que deja de responder, agotado | Python + Chromium |
 | `test_bot_eventos.py` | Qué avisos se envían en una secuencia (sin repetir avisos sin cambios, un solo aviso agrupado, aviso de agotado) | Python + Chromium |
 | `test_extension_v3_backend.py` | Alta de producto y lectura JSON-LD, offscreen cerrado, alertas de objetivo y mínimo, sin repetir avisos, lecturas sospechosas y confirmación, página con JavaScript, captcha, robots.txt, permisos de host, selector visual con shadow DOM, ajustes y métricas | Chromium + openssl |
-| `test_extension_v3_popup.py` | Estado vacío, ventana de 400 × 580 sin desbordamiento, costo total, gráfica, revisar y editar, búsqueda y filtros, tema e idioma, reglas, CSV y respaldo, eliminar con confirmación, captura pendiente, reordenado y errores de consola | Chromium + openssl |
+| `test_extension_v3_popup.py` | Popup (`interfaz/popup.html`): estado vacío, ventana de 400 × 580 sin desbordamiento, costo total, gráfica, revisar y editar, búsqueda y filtros, tema y textos en español; página de ajustes (`interfaz/ajustes.html`): reglas, CSV, respaldo y carga de respaldo; eliminar con confirmación, captura pendiente, reordenado y errores de consola | Chromium + openssl |
 | `test_extension_v3_auditoria.py` | Regresiones de la auditoría: JSON-LD no confirmado, `AggregateOffer`, CLP sin decimales, `cf-mitigated`, selector visual con precio tachado por CSS, KPI de mínimo con una sola lectura | Chromium + openssl |
 | `test_extension_v3_permiso.py` | Permiso de sitio desde la pestaña de la extensión: se abre la pestaña, rechazar no guarda ni deja pendientes, conceder guarda el producto (el permiso se simula en headless) | Chromium + openssl |
 | `test_extension_v3_vincular.py` | Pegar un enlace de otra tienda con «Vincular a» (se añade como tienda, no como producto nuevo), sin elegir crea producto aparte, y «Buscar en otras tiendas» abre las pestañas | Chromium + openssl |

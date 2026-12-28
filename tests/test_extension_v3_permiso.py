@@ -24,6 +24,7 @@ def main():
     origen = f"https://127.0.0.1:{puerto}"   # sitio sin permiso concedido en la copia de pruebas
     args = [
         f"--disable-extensions-except={comun.EXT}",
+        "--lang=es-ES",
         f"--load-extension={comun.EXT}",
         "--host-resolver-rules=MAP prueba.local 127.0.0.1",
         "--ignore-certificate-errors",
@@ -43,7 +44,7 @@ def main():
             return probador.evaluate("() => chrome.storage.session.get('permisoPendiente')").get("permisoPendiente")
 
         pop = ctx.new_page()
-        pop.goto(f"chrome-extension://{ext_id}/popup.html")
+        pop.goto(f"chrome-extension://{ext_id}/interfaz/popup.html")
         pop.wait_for_selector("#vacio", state="visible", timeout=15000)
         pop.click('.pestana[data-pestana="capturar"]')
         pop.fill('#form-enlace input[name="url"]', f"{origen}/producto")

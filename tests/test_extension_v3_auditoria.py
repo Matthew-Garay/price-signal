@@ -73,6 +73,7 @@ def main():
         f"--disable-extensions-except={base.EXT}",
         f"--load-extension={base.EXT}",
         "--host-resolver-rules=MAP prueba.local 127.0.0.1",
+        "--lang=es-ES",
         "--ignore-certificate-errors",
     ]
     verificar = base.verificar
@@ -120,27 +121,37 @@ def main():
         verificar("cf-mitigated: 200 con desafío se marca bloqueado y no escribe precio",
                   t4["estado"] == "bloqueado" and t4["ultimo"] is None, f"{t4['estado']} {t4['ultimo']}")
 
-        # 5. Selector visual: un precio tachado con CSS no debe poder elegirse como anclaje
-        page = ctx.new_page()
-        page.add_init_script("window.chrome = {runtime: {sendMessage: (m) => { window.__msg = m; return Promise.resolve(); }}};")
-        page.goto(f"{base_url}/picker-css")
-        page.add_script_tag(path=str(base.EXT / "content.js"))
-        xy = page.evaluate("() => { const r = document.getElementById('v').getBoundingClientRect(); return [r.x + r.width/2, r.y + r.height/2]; }")
-        page.mouse.move(xy[0], xy[1])
-        page.mouse.click(xy[0], xy[1])
-        page.keyboard.press("Escape")
-        verificar("selector visual rechaza un precio tachado por CSS", page.evaluate("() => window.__msg === undefined"),
-                  str(page.evaluate("() => window.__msg")))
-        page.close()
+        # 5. Selector visual: un precio tachado con CSS no debe poder elegirse como anclaje.
+        # El selector se inyecta igual que desde el popup (interfaz/punto-y-clic.js). El control con un precio
+        # sin tachar demuestra que la captura funciona; sin él, un fallo de inyección pasaría en falso.
+        def capturar_en(ruta, elemento_js):
+            pagina = ctx.new_page()
+            pagina.goto(f"{base_url}{ruta}")
+            tab = base.pestana_id(probador, f"{base_url}{ruta}")
+            base.inyectar_selector(probador, tab)
+            pagina.wait_for_timeout(300)
+            base.clic_en(pagina, elemento_js)
+            pagina.keyboard.press("Escape")
+            pagina.wait_for_timeout(800)
+            pagina.close()
+            return base.capturas_de(probador).get(f"captura:{tab}")
+
+        control = capturar_en("/picker-css", "document.getElementById('n')")
+        verificar("control: el selector guarda un precio sin tachar", bool(control and control.get("anclajes")), str(control))
+        tachado = capturar_en("/picker-css", "document.getElementById('v')")
+        verificar("selector visual rechaza un precio tachado por CSS", tachado is None, str(tachado))
 
         # 6. KPI "Mínimo 30d": con una sola lectura no hay mínimo que comparar
         p6 = agregar("/producto-simple")
         popup = ctx.new_page()
         popup.set_viewport_size({"width": 400, "height": 580})
-        popup.goto(f"chrome-extension://{ext_id}/popup.html")
-        popup.wait_for_selector(".tarjeta", timeout=20000)
+        popup.goto(f"chrome-extension://{ext_id}/interfaz/popup.html")
+        # Con una captura pendiente el popup abre en Capturar: se pasa a Vigilados para leer la lista.
+        popup.wait_for_selector("#panel-capturar:not([hidden]), #panel-watchlist:not([hidden])", timeout=20000)
+        popup.click('.pestana[data-pestana="watchlist"]')
+        popup.wait_for_selector(".fila", timeout=20000)
         popup.wait_for_timeout(500)
-        kpi = popup.inner_text("#kpi-minimo")
+        kpi = popup.inner_text("#cifra-minimo")
         lecturas = sum(1 for q in listar() for t in q["tiendas"] for _ in t["serie"])
         verificar("KPI Mínimo 30d no cuenta productos con una sola lectura", kpi == "0", f"kpi={kpi} lecturas={lecturas}")
         popup.close()
