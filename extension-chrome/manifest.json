@@ -1,13 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "Price Signal: Price Tracker & Alerts",
+  "name": "__MSG_extName__",
   "short_name": "Price Signal",
-  "version": "3.1.0",
-  "description": "Sigue precios de productos, revisa su historial y recibe un aviso cuando bajan a tu precio objetivo.",
+  "version": "4.0.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "es",
   "permissions": [
     "storage",
+    "unlimitedStorage",
     "alarms",
     "notifications",
+    "contextMenus",
     "activeTab",
     "scripting",
     "offscreen"
