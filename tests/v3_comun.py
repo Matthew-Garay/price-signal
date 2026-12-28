@@ -85,6 +85,11 @@ class Servidor(BaseHTTPRequestHandler):
             cuerpo = b"<!doctype html><html><head><title>Tienda</title></head><body><p>Sin precio</p></body></html>"
         elif ruta == "/picker":
             cuerpo = PICKER
+        elif ruta == "/tachado-css":
+            # El precio tachado (más bajo) se tacha por hoja de estilos, no por <s> ni style="".
+            cuerpo = (b"<!doctype html><html><head><title>Tienda</title><style>.viejo{text-decoration:line-through}"
+                      b"</style></head><body><span class=\"precio-viejo viejo\">$800.00</span> "
+                      b"<span class=\"precio-actual\">$1,000.00</span></body></html>")
         elif ruta == "/img.jpg":
             cuerpo, tipo = imagen_png(96, 96), "image/png"
         else:

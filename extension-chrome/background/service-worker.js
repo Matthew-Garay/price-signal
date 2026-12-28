@@ -281,8 +281,15 @@ async function cerrarOffscreen() {
   }
 }
 
-// Lectura del HTML descargado en el documento offscreen. El documento se cierra al terminar cada lectura.
-async function leerHtml(html, tienda, moneda) {
+// Último precio conocido de la tienda, para que la cascada elija entre candidatos. El centinela de sin stock no cuenta.
+function referenciaDeTienda(tienda) {
+  const minor = tienda.ultimo?.minor;
+  return Number.isInteger(minor) && minor >= 0 ? minor : null;
+}
+
+// Lectura de un HTML con la cascada de extraccion/cascada.js, dentro del documento offscreen.
+// El documento se cierra al terminar cada lectura. conSombra indica que el HTML viene de una pestaña viva.
+async function leerHtml(html, tienda, moneda, conSombra = false) {
   await asegurarOffscreen();
   try {
     const respuesta = await chrome.runtime.sendMessage({
@@ -290,11 +297,35 @@ async function leerHtml(html, tienda, moneda) {
       html,
       anclajes: tienda.anclajes,
       moneda,
+      referencia: referenciaDeTienda(tienda),
+      conSombra,
     });
     return respuesta ?? { ok: false, motivo: 'El lector no respondió.' };
   } finally {
     await cerrarOffscreen();
   }
+}
+
+// Se ejecuta dentro de la pestaña. Devuelve el HTML de la página para que la cascada lo lea en el documento offscreen:
+//   - Los shadow roots abiertos se copian como <template shadowrootmode="open"> (anclajes dentro de ellos).
+//   - Lo tachado por hoja de estilos se marca en el atributo style, porque la copia no tiene estilos calculados.
+// Debe ser autocontenida: chrome.scripting la serializa y la ejecuta en la página.
+function serializarPagina() {
+  const copia = document.documentElement.cloneNode(true);
+  const originales = [...document.documentElement.querySelectorAll('*')];
+  const clones = [...copia.querySelectorAll('*')];
+  originales.forEach((original, indice) => {
+    const clon = clones[indice];
+    if (getComputedStyle(original).textDecorationLine.includes('line-through')) {
+      clon.setAttribute('style', `${clon.getAttribute('style') ?? ''};text-decoration-line: line-through`);
+    }
+    if (!original.shadowRoot) return;
+    const plantilla = document.createElement('template');
+    plantilla.setAttribute('shadowrootmode', 'open');
+    plantilla.innerHTML = original.shadowRoot.innerHTML;
+    clon.appendChild(plantilla);
+  });
+  return `<!DOCTYPE html>${copia.outerHTML}`;
 }
 
 function esperarCarga(tabId, limiteMs = 20000) {
@@ -316,19 +347,13 @@ function esperarCarga(tabId, limiteMs = 20000) {
   });
 }
 
-// Lectura de una pestaña que ya está abierta, con la sesión del propio navegador.
-// Usa parser.js (script clásico) porque executeScript con archivo no carga módulos. Pendiente de migrar.
+// Lectura de una pestaña que ya está abierta, con la sesión del propio navegador. La página se copia en su
+// estado actual (incluido lo que pintó JavaScript) y la cascada la lee en el documento offscreen.
 async function leerEnPestana(tabId, tienda, moneda) {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['parser.js'] });
-  const [inyeccion] = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: (anclajes, monedaPorDefecto) => globalThis.PPParser.extraerPrecio(document, {
-      anclajes,
-      moneda: monedaPorDefecto,
-    }),
-    args: [tienda.anclajes, moneda],
-  });
-  return inyeccion?.result ?? { ok: false, motivo: 'La página no devolvió lectura.' };
+  const [inyeccion] = await chrome.scripting.executeScript({ target: { tabId }, func: serializarPagina });
+  const html = inyeccion?.result;
+  if (typeof html !== 'string') return { ok: false, motivo: 'La página no devolvió su contenido.' };
+  return leerHtml(html.slice(0, MAX_HTML), tienda, moneda, true);
 }
 
 // Solo se usa si el HTML no trae un precio validado: la página puede pintarlo con JavaScript.

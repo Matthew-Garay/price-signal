@@ -1249,6 +1249,20 @@ test('el manifest usa la interfaz nueva y el service worker inyecta el selector 
   assert.equal(inyecciones.includes('content.js'), false, 'content.js es la versión anterior del selector');
 });
 
+test('la lectura de precios usa la cascada: el offscreen carga el módulo y el service worker no usa parser.js', () => {
+  const html = leer('offscreen.html');
+  assert.match(html, /<script type="module" src="offscreen\.js"><\/script>/);
+  assert.equal(html.includes('parser.js'), false, 'el documento offscreen ya no carga parser.js');
+  const offscreen = leer('offscreen.js');
+  assert.match(offscreen, /import \{ extraerPrecio \} from '\.\/extraccion\/cascada\.js';/);
+  assert.equal(offscreen.includes('PPParser'), false, 'offscreen.js debe usar la cascada, no PPParser');
+  assert.ok(existsSync(ruta('extraccion/cascada.js')), 'falta extraccion/cascada.js');
+  const sw = leer('background/service-worker.js');
+  assert.equal(sw.includes("'parser.js'"), false, 'el service worker no debe inyectar parser.js para leer precios');
+  assert.equal(sw.includes('PPParser'), false, 'el service worker no debe usar PPParser');
+  assert.match(sw, /func: serializarPagina/, 'la lectura de pestaña debe copiar la página con serializarPagina');
+});
+
 test('las claves de almacenamiento que leen las páginas las escribe el service worker o los módulos de datos', () => {
   const escritores = leer('background/service-worker.js') + leer('datos/almacen.js');
   const lectores = leer('interfaz/popup.js') + leer('interfaz/ajustes.js');

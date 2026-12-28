@@ -136,7 +136,27 @@ def main():
             verificar("anclaje en shadow DOM lee 777.00 = 77700",
                       lectura.get("ok") and lectura["precio"]["minor"] == 77700, str(lectura))
             verificar("el anclaje usa shadow", bool(anclaje[0]["shadow"]), str(anclaje))
+            # Misma lectura por la ruta de la extensión: pestaña viva -> copia con shadow roots -> cascada offscreen.
+            page.bring_to_front()
+            pid_picker = msg({"tipo": "agregar", "datos": {"url": f"{base}/picker", "anclajes": anclaje}})["id"]
+            r_picker = msg({"tipo": "leer-pestana", "id": pid_picker})
+            ultimo_picker = (buscar(pid_picker)["tiendas"][0].get("ultimo") or {}).get("minor")
+            verificar("anclaje en shadow DOM se lee por la ruta de la extensión (77700)",
+                      r_picker.get("ok") and ultimo_picker == 77700, str(r_picker)[:200] + " " + str(ultimo_picker))
+            msg({"tipo": "eliminar", "id": pid_picker})
         page.close()
+
+        # 10b. Tachado por hoja de estilos: la lectura de pestaña viva no debe tomar el precio viejo (800).
+        pagina_tachado = ctx.new_page()
+        pagina_tachado.goto(f"{base}/tachado-css")
+        pagina_tachado.bring_to_front()
+        pid_tachado = msg({"tipo": "agregar", "datos": {"url": f"{base}/tachado-css"}})["id"]
+        r_tachado = msg({"tipo": "leer-pestana", "id": pid_tachado})
+        ultimo_tachado = (buscar(pid_tachado)["tiendas"][0].get("ultimo") or {}).get("minor")
+        verificar("precio tachado por CSS no se toma (vigente 100000, no 80000)",
+                  r_tachado.get("ok") and ultimo_tachado == 100000, str(r_tachado)[:200] + " " + str(ultimo_tachado))
+        msg({"tipo": "eliminar", "id": pid_tachado})
+        pagina_tachado.close()
 
         # 11. Ajustes y limpieza
         ajuste = msg({"tipo": "ajustes", "cambios": {"umbralCaida": 0, "rearme": 99999}})
