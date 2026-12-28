@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Sin publicar
+
+- **Lectura automática al abrir una tienda seguida:** al abrir la página exacta de una tienda que sigues, se lee el precio sola, como mucho cada 30 minutos. Solo acepta datos estructurados, OpenGraph o un selector guardado por ti. Ajuste nuevo en Ajustes: "Leer el precio al abrir la página de una tienda que sigues".
+
 ## 3.1.0 — 28 de diciembre de 2026
 
 - **Leer pestaña abierta:** lee el precio de la página exacta de la tienda que tienes abierta, con tu propia sesión del navegador. Solo se acepta la URL guardada; otra página del mismo sitio se rechaza.

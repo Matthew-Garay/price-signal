@@ -55,6 +55,7 @@ const I18N = {
     aj_umbral: 'Aviso por caída (%)',
     aj_escalar: 'Leer páginas con JavaScript en ventana minimizada (Sticky Window)',
     aj_sugerir: 'Sugerir productos que sigues al visitar otras tiendas',
+    aj_leer_vistas: 'Leer el precio al abrir la página de una tienda que sigues',
     sugerencia_texto: 'Parece el mismo producto que sigues ({producto}). En {tienda} cuesta {precio}.',
     sugerencia_vincular: 'Vincular a este producto', sugerencia_ignorar: 'Ignorar',
     aj_guardar: 'Guardar reglas', aj_integra: 'Integraciones opcionales',
@@ -133,6 +134,7 @@ const I18N = {
     aj_umbral: 'Drop alert (%)',
     aj_escalar: 'Read JavaScript pages in a minimized window (Sticky Window)',
     aj_sugerir: 'Suggest products you track when you visit other stores',
+    aj_leer_vistas: 'Read the price when you open a store page you track',
     sugerencia_texto: 'This looks like the same product you track ({producto}). At {tienda} it costs {precio}.',
     sugerencia_vincular: 'Link to this product', sugerencia_ignorar: 'Ignore',
     aj_guardar: 'Save rules', aj_integra: 'Optional integrations',
@@ -1245,6 +1247,7 @@ function renderAjustes() {
   $('#aj-umbral').value = String(ajustes.umbralCaida ?? 15);
   $('#aj-escalar').checked = ajustes.escalarJs !== false;
   $('#aj-sugerir').checked = ajustes.sugerir !== false;
+  $('#aj-leer-vistas').checked = ajustes.leerPaginasVistas !== false;
   $('#aj-webhook').value = ajustes.webhook || '';
   $('#aj-sync').value = ajustes.sincronizacion || '';
   $('#aj-idioma').value = estado.idioma;
@@ -1480,6 +1483,7 @@ function conectarEventos() {
         umbralCaida: Number($('#aj-umbral').value),
         escalarJs: $('#aj-escalar').checked,
         sugerir: $('#aj-sugerir').checked,
+        leerPaginasVistas: $('#aj-leer-vistas').checked,
       },
     });
     if (!respuesta.ok) {

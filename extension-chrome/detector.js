@@ -5,6 +5,11 @@
   if (window.__psDetector || !globalThis.PPParser) return;
   window.__psDetector = true;
 
+  // Solo avisa a la extensión que se abrió esta página; la extensión decide si es una tienda que sigues.
+  if (window.top === window) {
+    chrome.runtime.sendMessage({ tipo: 'pagina-vista' }).catch(() => {});
+  }
+
   let lectura;
   try {
     lectura = PPParser.extraerPrecio(document, {});

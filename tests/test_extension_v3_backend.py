@@ -146,6 +146,24 @@ def main():
         verificar("métricas devuelven estadísticas", m.get("ok") and m["tiendas"][0]["metricas"]["minimo"] == 90000,
                   str(m)[:300])
 
+        # 6b2. Lectura automática al abrir la página exacta de una tienda seguida; una segunda visita en 30 min no lee
+        ESTADO.update({"precio": "2799.00", "visible": "$2,799.00"})
+        pagina = ctx.new_page()
+        pagina.goto(f"{base}/producto")
+        for _ in range(40):
+            if buscar(pid)["tiendas"][0]["ultimo"]["minor"] == 279900:
+                break
+            pagina.wait_for_timeout(250)
+        verificar("al abrir la página exacta se lee el precio solo",
+                  buscar(pid)["tiendas"][0]["ultimo"]["minor"] == 279900, str(buscar(pid)["tiendas"][0].get("ultimo")))
+        ESTADO.update({"precio": "2599.00", "visible": "$2,599.00"})
+        pagina.goto(f"{base}/producto")
+        pagina.wait_for_timeout(4000)
+        verificar("una segunda visita en menos de 30 min no vuelve a leer",
+                  buscar(pid)["tiendas"][0]["ultimo"]["minor"] == 279900, str(buscar(pid)["tiendas"][0].get("ultimo")))
+        pagina.close()
+        ESTADO.update({"precio": "3999.00", "visible": "$3,999.00"})
+
         # 6c. Leer desde la pestaña abierta: se lee la página exacta de la tienda que el usuario tiene abierta
         ESTADO.update({"precio": "2999.00", "visible": "$2,999.00"})
         pagina = ctx.new_page()

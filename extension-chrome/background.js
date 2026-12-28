@@ -23,7 +23,11 @@ const AJUSTES_DEFECTO = {
   webhook: '',
   sincronizacion: '',
   sugerir: true,
+  leerPaginasVistas: true,
 };
+// Lectura automática al visitar la página de una tienda seguida: cada cuánto, y de qué fuentes se acepta.
+const INTERVALO_LECTURA_VISTA_MS = 30 * MS_MIN;
+const NIVELES_CONFIABLES = new Set(['json-ld', 'microdatos', 'opengraph', 'anclaje']);
 const HISTERESIS = 0.02;                                         // banda de 2 % para re-armar el aviso de objetivo
 const TIMEOUT_RED_MS = 15000;
 const MAX_HTML = 2_000_000;
@@ -387,6 +391,32 @@ async function leerPestanaActiva(id) {
   return revisarProducto(id, { tiendaId: tienda.id, tabId: pestana.id });
 }
 
+// Al abrir la página exacta de una tienda seguida, se lee sola (como mucho una vez cada 30 min),
+// solo con fuentes confiables: JSON-LD, microdatos, OpenGraph o un selector que tú guardaste.
+async function leerPaginaVista(url, tabId) {
+  if (!url || tabId === undefined || !/^https:/.test(url)) return { ok: true, leida: false, motivo: 'no aplica' };
+  const ajustes = await leerAjustes();
+  if (ajustes.leerPaginasVistas === false) return { ok: true, leida: false, motivo: 'desactivado' };
+  const destino = new URL(url);
+  const productos = await leerProductos();
+  for (const producto of productos) {
+    const tienda = producto.tiendas.find((x) => {
+      const u = new URL(x.url);
+      return u.origin === destino.origin && u.pathname === destino.pathname;
+    });
+    if (!tienda) continue;
+    if (tienda.ultimaLecturaVista && ahora() - tienda.ultimaLecturaVista < INTERVALO_LECTURA_VISTA_MS) {
+      return { ok: true, leida: false, motivo: 'leída hace poco' };
+    }
+    if (!(await tienePermiso(url))) return { ok: true, leida: false, motivo: 'sin permiso' };
+    tienda.ultimaLecturaVista = ahora();
+    await guardarProductos(productos);
+    const resultado = await revisarProducto(producto.id, { tiendaId: tienda.id, tabId, soloConfiables: true });
+    return { ok: resultado.ok, leida: true };
+  }
+  return { ok: true, leida: false, motivo: 'no es una tienda seguida' };
+}
+
 // ---------- Aplicar una lectura al historial ----------
 
 function aplicarLectura(producto, tienda, lectura, t) {
@@ -437,7 +467,7 @@ function aplicarLectura(producto, tienda, lectura, t) {
   if (!producto.nombre && lectura.datos?.nombre) producto.nombre = lectura.datos.nombre;
 }
 
-async function revisarTienda(producto, tienda, t, ajustes, tabId = null) {
+async function revisarTienda(producto, tienda, t, ajustes, pestana = null) {
   tienda.host = anHost(tienda.url);
   try {
     if (!(await tienePermiso(tienda.url))) {
@@ -450,8 +480,10 @@ async function revisarTienda(producto, tienda, t, ajustes, tabId = null) {
       tienda.motivo = 'robots.txt no permite leer esta página.';
       return null;
     }
-    if (tabId !== null) {
-      const lectura = await extraerEnPestana(tabId, tienda, producto.moneda);
+    if (pestana) {
+      const lectura = await extraerEnPestana(pestana.tabId, tienda, producto.moneda);
+      // En lectura automática, una lectura sin fuente confiable no cambia el estado de la tienda.
+      if (pestana.soloConfiables && !NIVELES_CONFIABLES.has(lectura.nivel)) return null;
       aplicarLectura(producto, tienda, lectura, t);
       return lectura.ok ? lectura.datos?.imagen || null : null;
     }
@@ -639,7 +671,7 @@ async function revisarProducto(id, pestana = null) {
   let imagenPrincipal = null;
   for (const [i, tienda] of producto.tiendas.entries()) {
     if (pestana && tienda.id !== pestana.tiendaId) continue;
-    const imagen = await revisarTienda(producto, tienda, t, ajustes, pestana ? pestana.tabId : null);
+    const imagen = await revisarTienda(producto, tienda, t, ajustes, pestana);
     if (i === 0) imagenPrincipal = imagen;
   }
   antes.imagenCambio = !!(imagenPrincipal && producto.imagen && imagenPrincipal !== producto.imagen);
@@ -756,6 +788,7 @@ async function guardarAjustes(cambios = {}) {
   if ('webhook' in cambios) limpios.webhook = esHttps(cambios.webhook) ? cambios.webhook : '';
   if ('sincronizacion' in cambios) limpios.sincronizacion = esHttps(cambios.sincronizacion) ? cambios.sincronizacion : '';
   if ('sugerir' in cambios) limpios.sugerir = cambios.sugerir !== false;
+  if ('leerPaginasVistas' in cambios) limpios.leerPaginasVistas = cambios.leerPaginasVistas !== false;
   await chrome.storage.sync.set(limpios);
   return { ok: true, ajustes: await leerAjustes() };
 }
@@ -1074,6 +1107,8 @@ async function manejarMensaje(mensaje, remitente) {
       return enCola(() => revisarProducto(mensaje.id));
     case 'leer-pestana':
       return enCola(() => leerPestanaActiva(mensaje.id));
+    case 'pagina-vista':
+      return enCola(() => leerPaginaVista(remitente?.tab?.url, remitente?.tab?.id));
     case 'objetivo':
       return fijarObjetivo(mensaje.id, mensaje.valor);
     case 'eliminar':
