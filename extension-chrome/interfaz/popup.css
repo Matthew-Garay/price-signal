@@ -769,7 +769,7 @@ select { padding-right: 6px; }
 
 .fila-barra {
   display: grid;
-  grid-template-columns: 110px 1fr 36px;
+  grid-template-columns: 150px 1fr 36px;
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
