@@ -1,9 +1,13 @@
 """Captura con selector visual, de punta a punta, como lo hace la persona: se inicia la captura desde la extensión,
-se elige el precio en la página, se abre la ventana, se guarda desde su formulario y se revisa la tienda.
+se elige el precio en la página, se confirma en el propio panel de la página (Esc y luego Enter en el nombre) y se
+revisa la tienda que queda guardada y leída con ese selector.
 
 Dos casos: precio fijo en el HTML (/css) y precio que pinta JavaScript un segundo después (/css-js). En el segundo
 la extensión lee la página en una ventana oculta; antes de la corrección esa lectura quedaba en error porque la
 propia página disparaba una lectura de vista que se ejecutaba después de cerrar la ventana.
+
+El panel de la página es un shadow root cerrado: el test no puede leer su texto, así que comprueba el resultado en
+la extensión (la tienda guardada y su precio leído).
 
 Ejecutar desde la raíz del proyecto:  python tests/test_extension_v3_captura.py
 """
@@ -55,18 +59,10 @@ def main():
             verificar(f"iniciar captura en {ruta} responde ok", inicio.get("ok") is True, str(inicio))
             pagina.wait_for_timeout(500)
             comun.clic_en(pagina, "document.querySelector('.importe')")
+            # Esc pasa al paso de confirmar; el nombre queda enfocado y Enter guarda.
             pagina.keyboard.press("Escape")
-            pagina.wait_for_timeout(800)
-            capturas = [v for k, v in comun.capturas_de(probador).items() if v.get("url") == url]
-            verificar(f"el precio elegido queda guardado en {ruta}", bool(capturas) and bool(capturas[0]["anclajes"]),
-                      str(capturas)[:200])
-
-            ventana = ctx.new_page()
-            ventana.goto(f"chrome-extension://{ext_id}/interfaz/popup.html")
-            ventana.wait_for_timeout(1200)
-            verificar(f"la ventana muestra la captura pendiente ({ruta})", ventana.is_visible("#bloque-pendiente"))
-            ventana.fill("#form-guardar input[name='objetivo']", "1000")
-            ventana.click("#form-guardar button[type='submit']")
+            pagina.wait_for_timeout(400)
+            pagina.keyboard.press("Enter")
 
             tienda = None
             fin = time.time() + 60
@@ -77,9 +73,8 @@ def main():
                 time.sleep(0.5)
             estado = tienda["estado"] if tienda else "sin tienda"
             minor = (tienda.get("ultimo") or {}).get("minor") if tienda else None
-            verificar(f"{ruta}: la tienda queda ok con 1299.00 leído por el selector",
+            verificar(f"{ruta}: confirmar en la página guarda la tienda y lee 1299.00 con el selector",
                       estado == "ok" and minor == 129900, f"estado={estado} minor={minor} motivo={tienda and tienda.get('motivo')}")
-            ventana.close()
             pagina.close()
 
         ctx.close()

@@ -14,6 +14,13 @@
         <span class="marca-nombre" data-i18n="marca">Price Signal</span>
       </div>
       <div class="acciones-cabecera">
+        <select id="idioma-rapido" class="selector-idioma" data-i18n-aria="idioma_label" aria-label="Idioma" title="Idioma">
+          <option value="auto">Auto</option>
+          <option value="es">Español</option>
+          <option value="en">English</option>
+          <option value="pt">Português</option>
+          <option value="fr">Français</option>
+        </select>
         <button id="boton-tema" class="boton-icono" type="button" data-i18n-aria="tema_cambiar" aria-label="Cambiar tema" title="Cambiar tema">
           <span aria-hidden="true">◐</span>
         </button>
@@ -23,6 +30,7 @@
 
     <nav class="pestanas" role="tablist">
       <button class="pestana" role="tab" type="button" data-pestana="watchlist" aria-selected="true" data-i18n="tab_watchlist">Watchlist</button>
+      <button class="pestana" role="tab" type="button" data-pestana="metricas" aria-selected="false" data-i18n="tab_metricas">Métricas</button>
       <button class="pestana" role="tab" type="button" data-pestana="capturar" aria-selected="false" data-i18n="tab_capturar">Capturar</button>
       <span class="indicador" id="indicador" aria-hidden="true"></span>
     </nav>
@@ -80,6 +88,21 @@
         <div id="vista-detalle" hidden></div>
       </section>
 
+      <!-- ================= MÉTRICAS ================= -->
+      <section class="panel" id="panel-metricas" role="tabpanel" hidden>
+        <div class="bloque">
+          <h2 data-i18n="met_titulo">Métricas</h2>
+          <p class="texto-suave pequeno" id="met-ventana"></p>
+          <div class="cifras">
+            <div class="cifra"><span class="cifra-valor" id="met-productos">0</span><span class="cifra-etiqueta" data-i18n="met_productos">Productos</span></div>
+            <div class="cifra"><span class="cifra-valor" id="met-tiendas">0</span><span class="cifra-etiqueta" data-i18n="met_tiendas">Tiendas</span></div>
+            <div class="cifra"><span class="cifra-valor" id="met-movidas">0</span><span class="cifra-etiqueta" data-i18n="met_movidas">Con cambio</span></div>
+          </div>
+        </div>
+        <div id="metricas-contenido"></div>
+        <p class="texto-suave pequeno" data-i18n="met_nota">Solo usa las lecturas guardadas en este equipo.</p>
+      </section>
+
       <!-- ================= CAPTURAR ================= -->
       <section class="panel" id="panel-capturar" role="tabpanel" hidden>
         <div class="bloque">
@@ -115,6 +138,7 @@
           <h2 data-i18n="enlace_titulo">Pegar un enlace</h2>
           <form id="form-enlace" class="formulario" autocomplete="off">
             <label><span data-i18n="enlace_url">Dirección del producto (https)</span><input name="url" type="url" required maxlength="2000" placeholder="https://"></label>
+            <label><span data-i18n="enlace_selector">Selector CSS del precio (opcional)</span><input name="selector" maxlength="300" placeholder=".precio-final" autocomplete="off" spellcheck="false"></label>
             <label><span data-i18n="campo_nombre">Nombre</span><input name="nombre" maxlength="200"></label>
             <div class="fila-dos">
               <label><span data-i18n="campo_objetivo">Precio objetivo</span><input name="objetivo" inputmode="decimal" placeholder="0.00"></label>

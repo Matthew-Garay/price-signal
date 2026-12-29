@@ -676,5 +676,104 @@
   },
   "ia_privacidad": {
     "message": "The key is stored only on this device and is not included in backups."
+  },
+  "tab_metricas": {
+    "message": "Metrics"
+  },
+  "met_titulo": {
+    "message": "Metrics"
+  },
+  "met_ventana": {
+    "message": "Last {dias} days"
+  },
+  "met_productos": {
+    "message": "Products"
+  },
+  "met_tiendas": {
+    "message": "Stores"
+  },
+  "met_movidas": {
+    "message": "Changed"
+  },
+  "met_nota": {
+    "message": "It only uses the readings saved on this device."
+  },
+  "met_vacio": {
+    "message": "There are no products to measure yet."
+  },
+  "met_estados": {
+    "message": "Store status"
+  },
+  "met_movimiento": {
+    "message": "Price movement"
+  },
+  "met_subio": {
+    "message": "Went up"
+  },
+  "met_bajo": {
+    "message": "Went down"
+  },
+  "met_igual": {
+    "message": "No change"
+  },
+  "met_sin_datos": {
+    "message": "Not enough data"
+  },
+  "met_bajas": {
+    "message": "Biggest drops"
+  },
+  "met_sin_bajas": {
+    "message": "No drops in this period."
+  },
+  "selector_invalido": {
+    "message": "The CSS selector does not have valid syntax."
+  },
+  "enlace_selector": {
+    "message": "Price CSS selector (optional)"
+  },
+  "pc_confirmar_titulo": {
+    "message": "Confirm the price"
+  },
+  "pc_confirmar_ayuda": {
+    "message": "Price Signal will read this price with the selector you chose."
+  },
+  "pc_precio_elegido": {
+    "message": "Chosen price: {precio}"
+  },
+  "pc_nombre": {
+    "message": "Product name"
+  },
+  "pc_volver": {
+    "message": "Back"
+  },
+  "pc_guardar_despues": {
+    "message": "Save later"
+  },
+  "pc_guardar_ahora": {
+    "message": "Save"
+  },
+  "pc_guardando": {
+    "message": "Saving…"
+  },
+  "pc_guardado": {
+    "message": "Saved. I read {precio} with your selector."
+  },
+  "pc_guardado_sin_precio": {
+    "message": "Saved. I have not read the price yet."
+  },
+  "pc_ya_guardado": {
+    "message": "You already track this link."
+  },
+  "pc_permiso": {
+    "message": "Permission for {origen} is missing. Accept it in the tab that opened and the product will be saved automatically."
+  },
+  "pc_cerrar": {
+    "message": "Close"
+  },
+  "pc_sin_precio": {
+    "message": "Choose at least one price on the page."
+  },
+  "pc_error_envio": {
+    "message": "Could not connect to Price Signal."
   }
 }

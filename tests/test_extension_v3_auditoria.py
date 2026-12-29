@@ -131,13 +131,19 @@ def main():
             base.inyectar_selector(probador, tab)
             pagina.wait_for_timeout(300)
             base.clic_en(pagina, elemento_js)
+            # Esc pasa a confirmar y Enter guarda. Si el precio fue rechazado no hay nada que confirmar.
             pagina.keyboard.press("Escape")
+            pagina.wait_for_timeout(400)
+            pagina.keyboard.press("Enter")
             pagina.wait_for_timeout(800)
             pagina.close()
-            return base.capturas_de(probador).get(f"captura:{tab}")
+            guardado = base.tienda_guardada(probador, f"{base_url}{ruta}", esperar_s=4)
+            if guardado and guardado["producto"]:
+                probador.evaluate("(m) => window.enviar(m)", {"tipo": "eliminar", "id": guardado["producto"]})
+            return guardado["anclajes"] if guardado else None
 
         control = capturar_en("/picker-css", "document.getElementById('n')")
-        verificar("control: el selector guarda un precio sin tachar", bool(control and control.get("anclajes")), str(control))
+        verificar("control: el selector guarda un precio sin tachar", bool(control), str(control))
         tachado = capturar_en("/picker-css", "document.getElementById('v')")
         verificar("selector visual rechaza un precio tachado por CSS", tachado is None, str(tachado))
 

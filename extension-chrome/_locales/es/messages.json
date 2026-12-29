@@ -676,5 +676,104 @@
   },
   "ia_privacidad": {
     "message": "La clave se guarda solo en este equipo y no entra en las copias de respaldo."
+  },
+  "tab_metricas": {
+    "message": "Métricas"
+  },
+  "met_titulo": {
+    "message": "Métricas"
+  },
+  "met_ventana": {
+    "message": "Últimos {dias} días"
+  },
+  "met_productos": {
+    "message": "Productos"
+  },
+  "met_tiendas": {
+    "message": "Tiendas"
+  },
+  "met_movidas": {
+    "message": "Con cambio"
+  },
+  "met_nota": {
+    "message": "Solo usa las lecturas guardadas en este equipo."
+  },
+  "met_vacio": {
+    "message": "Aún no hay productos para medir."
+  },
+  "met_estados": {
+    "message": "Estado de las tiendas"
+  },
+  "met_movimiento": {
+    "message": "Movimiento del precio"
+  },
+  "met_subio": {
+    "message": "Subió"
+  },
+  "met_bajo": {
+    "message": "Bajó"
+  },
+  "met_igual": {
+    "message": "Sin cambio"
+  },
+  "met_sin_datos": {
+    "message": "Sin datos suficientes"
+  },
+  "met_bajas": {
+    "message": "Mayores bajadas"
+  },
+  "met_sin_bajas": {
+    "message": "Ninguna bajada en este periodo."
+  },
+  "selector_invalido": {
+    "message": "El selector CSS no tiene una sintaxis válida."
+  },
+  "enlace_selector": {
+    "message": "Selector CSS del precio (opcional)"
+  },
+  "pc_confirmar_titulo": {
+    "message": "Confirma el precio"
+  },
+  "pc_confirmar_ayuda": {
+    "message": "Price Signal leerá este precio con el selector que elegiste."
+  },
+  "pc_precio_elegido": {
+    "message": "Precio elegido: {precio}"
+  },
+  "pc_nombre": {
+    "message": "Nombre del producto"
+  },
+  "pc_volver": {
+    "message": "Volver"
+  },
+  "pc_guardar_despues": {
+    "message": "Guardar después"
+  },
+  "pc_guardar_ahora": {
+    "message": "Guardar"
+  },
+  "pc_guardando": {
+    "message": "Guardando…"
+  },
+  "pc_guardado": {
+    "message": "Guardado. Leí {precio} con tu selector."
+  },
+  "pc_guardado_sin_precio": {
+    "message": "Guardado. Todavía no leí el precio."
+  },
+  "pc_ya_guardado": {
+    "message": "Ya vigilas este enlace."
+  },
+  "pc_permiso": {
+    "message": "Falta el permiso de {origen}. Acéptalo en la pestaña que se abrió y el producto se guardará solo."
+  },
+  "pc_cerrar": {
+    "message": "Cerrar"
+  },
+  "pc_sin_precio": {
+    "message": "Elige al menos un precio en la página."
+  },
+  "pc_error_envio": {
+    "message": "No se pudo conectar con Price Signal."
   }
 }

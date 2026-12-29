@@ -1531,3 +1531,50 @@ test('ia: el mensaje de estado nunca devuelve la clave y el de guardar responde 
   assert.equal(mala.ok, false);
   await enviar({ tipo: 'ia-guardar', cambios: { clave: '', activa: false } });
 });
+
+// ---------- datos/metricas.js (pestaña de métricas) ----------
+
+const MET = await modulo('datos/metricas.js');
+const AHORA_MET = Date.UTC(2026, 5, 1);
+const minutoAtrasMet = (dias) => Math.floor((AHORA_MET - dias * 86400000) / 60000);
+const tiendaSerie = (serie, extra = {}) => ({ host: 'tienda.ejemplo', url: 'https://tienda.ejemplo/p', estado: 'ok', serie, ...extra });
+
+test('metricas: compara la última lectura con la última anterior a la ventana', () => {
+  const tienda = tiendaSerie([[minutoAtrasMet(40), 1000], [minutoAtrasMet(10), 900], [minutoAtrasMet(0), 1080]]);
+  const mov = MET.movimientoDeTienda(tienda, AHORA_MET, 30);
+  assert.equal(mov.base, 1000);
+  assert.equal(mov.actual, 1080);
+  assert.ok(Math.abs(mov.porcentaje - 8) < 1e-9);
+});
+
+test('metricas: sin lectura anterior, la base es la primera dentro de la ventana; sin stock no cuenta', () => {
+  const tienda = tiendaSerie([[minutoAtrasMet(5), 1000], [minutoAtrasMet(3), -1], [minutoAtrasMet(0), 800]]);
+  const mov = MET.movimientoDeTienda(tienda, AHORA_MET, 30);
+  assert.equal(mov.base, 1000);
+  assert.ok(Math.abs(mov.porcentaje + 20) < 1e-9);
+  assert.equal(MET.movimientoDeTienda(tiendaSerie([[minutoAtrasMet(0), 1000]]), AHORA_MET, 30), null);
+  assert.equal(MET.movimientoDeTienda(tiendaSerie([[minutoAtrasMet(5), -1], [minutoAtrasMet(0), -1]]), AHORA_MET, 30), null);
+});
+
+test('metricas: resumen cuenta estados, movimiento y ordena las bajadas (máximo 5)', () => {
+  const productos = [
+    { nombre: 'A', moneda: 'MXN', tiendas: [tiendaSerie([[minutoAtrasMet(5), 1000], [minutoAtrasMet(0), 500]], { estado: 'ok' })] },
+    { nombre: 'B', moneda: 'MXN', tiendas: [tiendaSerie([[minutoAtrasMet(5), 1000], [minutoAtrasMet(0), 900]], { estado: 'error' })] },
+    { nombre: 'C', moneda: 'MXN', tiendas: [tiendaSerie([[minutoAtrasMet(5), 1000], [minutoAtrasMet(0), 1200]], { estado: 'ok' })] },
+    { nombre: 'D', moneda: 'MXN', tiendas: [tiendaSerie([[minutoAtrasMet(5), 1000], [minutoAtrasMet(0), 1000]], { estado: 'ok' })] },
+    { nombre: 'E', moneda: 'MXN', tiendas: [tiendaSerie([[minutoAtrasMet(0), 700]], { estado: 'pendiente' })] },
+    ...Array.from({ length: 4 }, (_, i) => ({ nombre: `F${i}`, moneda: 'MXN', tiendas: [tiendaSerie([[minutoAtrasMet(5), 1000], [minutoAtrasMet(0), 990 - i]])] })),
+  ];
+  const r = MET.resumenMetricas(productos, AHORA_MET, 30);
+  assert.equal(r.productos, 9);
+  assert.equal(r.tiendas, 9);
+  assert.equal(r.movimiento.subio, 1);
+  assert.equal(r.movimiento.igual, 1);
+  assert.equal(r.movimiento.sinDatos, 1);
+  assert.equal(r.movimiento.bajo, 6);
+  assert.equal(r.bajas.length, 5);
+  assert.equal(r.bajas[0].nombre, 'A');
+  assert.ok(r.bajas.every((b, i, lista) => i === 0 || lista[i - 1].porcentaje <= b.porcentaje));
+  assert.equal(r.estados.find((e) => e.estado === 'ok').cuenta, 7);
+  assert.equal(r.estados[0].cuenta >= r.estados.at(-1).cuenta, true);
+});

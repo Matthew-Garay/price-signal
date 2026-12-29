@@ -9,6 +9,7 @@ import { valorEn, MS_MINUTO, MS_DIA } from '../datos/historial.js';
 import { csvTienda, nombreArchivo, BOM_UTF8 } from '../datos/exportar.js';
 import { DECIMALES_POR_MONEDA, aTexto } from '../extraccion/moneda.js';
 import { convertirMinor } from '../extraccion/moneda-cambio.js';
+import { resumenMetricas, VENTANA_DIAS } from '../datos/metricas.js';
 import { cargarMensajes, crearT } from './textos.js';
 
 // Estado de textos: se llena al arrancar (cargarIdioma). Hasta entonces T devuelve la clave.
@@ -224,6 +225,76 @@ function renderResumen() {
   $('#cifra-vigilados').textContent = String(estado.productos.length);
   $('#cifra-oferta').textContent = String(estado.productos.filter(enOferta).length);
   $('#cifra-minimo').textContent = String(estado.productos.filter(enMinimo30).length);
+  renderMetricas();
+}
+
+// Un selector CSS válido no tiene que existir en esta página: solo se revisa la sintaxis.
+function selectorCssValido(selector) {
+  try {
+    document.createDocumentFragment().querySelector(selector);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- Métricas ----------
+
+// Barras horizontales: el ancho es proporcional al mayor valor. La cifra va en texto, no solo en la barra.
+function seccionBarras(titulo, filas) {
+  const maximo = Math.max(1, ...filas.map((fila) => fila.valor));
+  return el('section', { class: 'bloque metrica' }, [
+    el('h3', { text: titulo }),
+    ...filas.map((fila) => el('div', { class: 'fila-barra' }, [
+      el('span', { class: 'barra-etiqueta', text: fila.etiqueta }),
+      el('span', { class: 'barra-pista' }, [
+        el('span', {
+          class: `barra-valor ${fila.clase ?? ''}`.trim(),
+          style: `width: ${((fila.valor / maximo) * 100).toFixed(1)}%`,
+        }),
+      ]),
+      el('span', { class: 'barra-cifra', text: String(fila.valor) }),
+    ])),
+  ]);
+}
+
+function seccionBajas(bajas) {
+  const filas = bajas.length === 0
+    ? [el('p', { class: 'texto-suave pequeno', text: T('met_sin_bajas') })]
+    : bajas.map((baja) => el('div', { class: 'fila-baja' }, [
+      el('span', { class: 'baja-nombre', text: baja.nombre || baja.host }),
+      el('span', { class: 'baja-precio', text: dinero(baja.actual, baja.moneda) }),
+      el('span', { class: 'baja-cambio bajo', text: porcentaje(baja.porcentaje) }),
+    ]));
+  return el('section', { class: 'bloque metrica' }, [el('h3', { text: T('met_bajas') }), ...filas]);
+}
+
+// Cifras y gráficas de la watchlist. Solo usa lo que ya está en pantalla: los productos cargados.
+function renderMetricas() {
+  const resumen = resumenMetricas(estado.productos, Date.now(), VENTANA_DIAS);
+  $('#met-ventana').textContent = T('met_ventana', { dias: String(resumen.dias) });
+  $('#met-productos').textContent = String(resumen.productos);
+  $('#met-tiendas').textContent = String(resumen.tiendas);
+  $('#met-movidas').textContent = String(resumen.movimiento.subio + resumen.movimiento.bajo);
+  const contenido = $('#metricas-contenido');
+  if (resumen.tiendas === 0) {
+    contenido.replaceChildren(el('p', { class: 'texto-suave pequeno', text: T('met_vacio') }));
+    return;
+  }
+  const movimiento = resumen.movimiento;
+  contenido.replaceChildren(
+    seccionBarras(T('met_estados'), resumen.estados.map((estadoTienda) => ({
+      etiqueta: T(`est_${claveEstado(estadoTienda.estado)}`),
+      valor: estadoTienda.cuenta,
+    }))),
+    seccionBarras(T('met_movimiento'), [
+      { etiqueta: T('met_subio'), valor: movimiento.subio, clase: 'subio' },
+      { etiqueta: T('met_bajo'), valor: movimiento.bajo, clase: 'bajo' },
+      { etiqueta: T('met_igual'), valor: movimiento.igual },
+      { etiqueta: T('met_sin_datos'), valor: movimiento.sinDatos },
+    ]),
+    seccionBajas(resumen.bajas),
+  );
 }
 
 function llenarSelect(select, valores, actual, textoTodas, prefijo = '') {
@@ -1166,10 +1237,11 @@ function cambiarPestana(nombre) {
   for (const boton of $$('.pestana')) {
     boton.setAttribute('aria-selected', String(boton.dataset.pestana === nombre));
   }
-  for (const panel of ['watchlist', 'capturar']) {
+  for (const panel of ['watchlist', 'metricas', 'capturar']) {
     $(`#panel-${panel}`).hidden = panel !== nombre;
   }
   moverIndicador();
+  if (nombre === 'metricas') renderMetricas();
   if (nombre === 'capturar') {
     void cargarCapturas().then(() => {
       renderCapturas();
@@ -1219,13 +1291,16 @@ function equivalenteDe(tienda, moneda) {
 // ---------- Carga y eventos ----------
 
 // Textos en el idioma que eligió la persona en ajustes. Si no se pueden leer, quedan las claves (no se rompe la ventana).
+// Devuelve la preferencia guardada ("auto" o un idioma), para que el selector rápido muestre la elegida.
 async function cargarIdioma() {
   const respuesta = await enviar({ tipo: 'idioma' });
   const preferencia = respuesta?.ok ? respuesta.preferencia : 'auto';
   const cargados = await cargarMensajes(preferencia).catch(() => null);
-  if (!cargados) return;
-  estadoTextos.idioma = cargados.idioma;
-  estadoTextos.t = crearT(cargados.mensajes);
+  if (cargados) {
+    estadoTextos.idioma = cargados.idioma;
+    estadoTextos.t = crearT(cargados.mensajes);
+  }
+  return preferencia;
 }
 
 async function cargarDatos() {
@@ -1246,6 +1321,12 @@ function conectarEventos() {
   $('#boton-tema').addEventListener('click', () => fijarTema(estado.tema === 'oscuro' ? 'claro' : 'oscuro'));
   $('#boton-ajustes').addEventListener('click', () => {
     void chrome.tabs.create({ url: chrome.runtime.getURL('interfaz/ajustes.html') });
+  });
+  // El idioma se aplica al cargar la ventana: al cambiarlo se guarda y la ventana se recarga.
+  $('#idioma-rapido').addEventListener('change', async (evento) => {
+    const respuesta = await enviar({ tipo: 'ajustes', cambios: { idioma: evento.target.value } });
+    if (respuesta.ok) location.reload();
+    else aviso(respuesta.motivo, 'error');
   });
 
   $('#buscar').addEventListener('input', (evento) => {
@@ -1324,7 +1405,14 @@ function conectarEventos() {
     // Si se elige un producto en "Vincular a", esta dirección es otra tienda de ese producto.
     const vincularA = formulario.elements.vincular.value || estado.vincularA || null;
     const borrador = { nombre: 'enlace', formulario, valores: valoresDe(formulario) };
-    const argumentos = { url: formulario.elements.url.value.trim(), campos, vincularA, borrador };
+    // Selector CSS opcional: se guarda como el anclaje de una captura, sin contexto de shadow DOM.
+    const selectorCss = formulario.elements.selector.value.trim();
+    if (selectorCss && !selectorCssValido(selectorCss)) {
+      aviso(T('selector_invalido'), 'error');
+      return;
+    }
+    const anclajes = selectorCss ? [{ selector: selectorCss, shadow: [], etiqueta: '', moneda: null }] : [];
+    const argumentos = { url: formulario.elements.url.value.trim(), campos, vincularA, borrador, anclajes };
     void borrarBorrador(borrador.nombre, formulario).then(() => guardarNuevo(argumentos));
   });
 
@@ -1363,12 +1451,13 @@ function conectarEventos() {
 // ---------- Arranque ----------
 
 async function iniciar() {
-  await cargarIdioma();
+  const preferenciaIdioma = await cargarIdioma();
   const preferencias = await chrome.storage.local.get({ tema: 'claro' });
   estado.tema = preferencias.tema === 'oscuro' ? 'oscuro' : 'claro';
   aplicarTema();
   aplicarTextos();
   conectarEventos();
+  $('#idioma-rapido').value = preferenciaIdioma;
   await cargarDatos();
   renderLista();
   void cargarTasas();

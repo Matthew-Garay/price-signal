@@ -1,13 +1,20 @@
 // Price Signal · interfaz/punto-y-clic.js
 // Selector de precios con el cursor. Es un script clásico (sin import), inyectado con chrome.scripting.executeScript
-// solo cuando la persona pulsa "Capturar" en la extensión. No lee datos de la página: solo registra en qué elemento
-// hizo clic, y envía anclajes (selector, ruta dentro de shadow DOM, etiqueta y moneda) al service worker.
+// solo cuando la persona pulsa "Capturar" en la extensión o elige la opción del menú contextual.
+// No lee datos de la página más que lo necesario: registra el elemento donde hizo clic, lo muestra para confirmar y,
+// al guardar, envía los anclajes (selector, ruta dentro de shadow DOM, etiqueta y moneda) al service worker. El
+// service worker guarda el producto y lee el precio con ese selector; el resultado vuelve a este panel.
+//
+// Vistas del panel:
+//  1. Selección: se marcan los precios (hasta 5). "Listo" o Esc pasan a confirmar.
+//  2. Confirmar: se muestra el precio elegido y el nombre (editable). Guardar en Price Signal o dejarlo pendiente.
+//  3. Resultado: precio leído con ese selector, o el motivo si no se pudo (por ejemplo, falta el permiso del sitio).
 //
 // Decisiones:
 //  - El panel vive en un shadowRoot cerrado. Así los estilos de la tienda no lo deforman y el panel no hereda
-//    tipografías ni colores de la página.
-//  - Esc guarda lo marcado y cierra; Cancelar sale sin guardar.
-//  - Los textos salen de _locales (chrome.i18n), igual que el resto de la extensión.
+//    tipografías ni colores de la página. El foco va al botón principal de cada vista, para teclado.
+//  - Cancelar y Esc en la confirmación salen sin guardar nada.
+//  - Los textos salen de _locales (window.__psTextos, o chrome.i18n como respaldo). Las cifras usan el idioma elegido.
 //  - Los clics dentro del panel nunca marcan precios de la página.
 
 (() => {
@@ -15,10 +22,14 @@
   window.__psSelector = true;
 
   const MAX_ANCLAJES = 5;
+  const MAX_TEXTO_PRECIO = 60;
   const ATRIBUTOS_ESTABLES = ['data-testid', 'data-price', 'data-qa', 'data-test', 'data-automation-id', 'itemprop'];
   // Cuotas, ahorros y cupones no son el precio de contado.
   const PATRON_CUOTA = /\b(?:msi|meses\s+sin\s+intereses|sin\s+intereses|al\s+mes|ahorr(?:as|a|o)|cup[oó]n)\b|\b\d{1,2}\s*x\s*\$?\s*\d/i;
   const seleccion = [];
+  let vista = 'seleccion';
+  let enviando = false;
+  let refs = {};
 
   // Texto en el idioma elegido en ajustes: el service worker deja los mensajes en window.__psTextos antes de cargar
   // este archivo. Con chrome.i18n solo como respaldo. Si falta la clave, se muestra la clave.
@@ -28,6 +39,21 @@
       mensaje = mensaje.replaceAll(`{${nombre}}`, String(valor));
     }
     return mensaje;
+  }
+
+  // Precio en el formato del idioma elegido. Las cantidades se guardan en unidades menores (centavos, yenes...).
+  function formatearPrecio(precio) {
+    const valor = precio.minor / 10 ** precio.decimales;
+    try {
+      return new Intl.NumberFormat(window.__psIdioma || undefined, {
+        style: 'currency',
+        currency: precio.moneda,
+        minimumFractionDigits: precio.decimales,
+        maximumFractionDigits: precio.decimales,
+      }).format(valor);
+    } catch {
+      return `${valor.toFixed(precio.decimales)} ${precio.moneda}`;
+    }
   }
 
   const contenedor = document.createElement('div');
@@ -40,45 +66,52 @@
       .marca { position: fixed; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
         background: #1f6b4a; color: #fbf9f4; font: 600 12px/22px ui-sans-serif, system-ui, sans-serif;
         text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
-      .panel { position: fixed; right: 16px; bottom: 16px; width: 288px; padding: 16px;
+      .panel { position: fixed; right: 16px; bottom: 16px; width: 300px; box-sizing: border-box; padding: 16px;
         background: #fbf9f4; color: #1d1f1a; border: 1px solid #d8d2c4; border-radius: 10px;
         box-shadow: 0 10px 28px rgba(29, 31, 26, 0.18);
         font: 14px/1.45 ui-sans-serif, system-ui, "Segoe UI", sans-serif; pointer-events: auto; }
       .titulo { margin: 0 0 6px; font: 600 17px/1.2 Georgia, "Iowan Old Style", serif; }
       .ayuda { margin: 0 0 12px; color: #66655c; }
+      .precio { margin: 0 0 12px; font: 600 20px/1.2 Georgia, "Iowan Old Style", serif; font-variant-numeric: tabular-nums; }
+      .exito { color: #1f6b4a; font-weight: 600; }
       .aviso { min-height: 18px; margin-bottom: 8px; color: #9a3412; font-size: 13px; }
-      .acciones { display: flex; gap: 8px; justify-content: flex-end; }
+      .campo { display: grid; gap: 4px; margin-bottom: 12px; color: #66655c; font-size: 13px; }
+      .campo input { font: inherit; height: 34px; box-sizing: border-box; width: 100%; padding: 0 10px;
+        border: 1px solid #cfc8b8; border-radius: 6px; background: #fff; color: #1d1f1a; }
+      .acciones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
       button { font: inherit; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #cfc8b8;
         background: #fbf9f4; color: #1d1f1a; cursor: pointer; }
+      button:disabled { opacity: 0.6; cursor: default; }
       button:focus-visible { outline: 2px solid #1f6b4a; outline-offset: 2px; }
       button.principal { background: #1f6b4a; color: #fbf9f4; border-color: #1f6b4a; }
       .cuenta { font-variant-numeric: tabular-nums; }
     </style>
     <div class="resalte"></div>
-    <div class="panel" role="dialog" aria-modal="false">
-      <h2 class="titulo" data-texto="pc_titulo"></h2>
-      <p class="ayuda" data-texto="pc_ayuda"></p>
-      <div class="aviso" aria-live="polite"></div>
-      <div class="acciones">
-        <button type="button" data-accion="cancelar" data-texto="pc_cancelar"></button>
-        <button type="button" class="principal" data-accion="terminar"><span data-texto="pc_listo"></span> (<span class="cuenta">0</span>)</button>
-      </div>
-    </div>`;
-  raizPanel.querySelector('.panel').setAttribute('aria-label', texto('pc_titulo'));
-  raizPanel.querySelectorAll('[data-texto]').forEach((nodo) => {
-    const clave = nodo.dataset.texto;
-    nodo.textContent = clave === 'pc_ayuda' ? texto(clave, { max: MAX_ANCLAJES }) : texto(clave);
-  });
+    <div class="panel" role="dialog" aria-modal="false"></div>`;
+  const panel = raizPanel.querySelector('.panel');
+  const resalte = raizPanel.querySelector('.resalte');
   document.documentElement.appendChild(contenedor);
 
-  const resalte = raizPanel.querySelector('.resalte');
-  const aviso = raizPanel.querySelector('.aviso');
-  const cuenta = raizPanel.querySelector('.cuenta');
-
-  const mostrarAviso = (mensaje) => {
-    aviso.textContent = mensaje;
-  };
   const estaEnPanel = (evento) => evento.composedPath().includes(contenedor);
+
+  function el(etiqueta, clase = '', textoPlano = '') {
+    const nodo = document.createElement(etiqueta);
+    if (clase) nodo.className = clase;
+    if (textoPlano) nodo.textContent = textoPlano;
+    return nodo;
+  }
+
+  function boton(textoPlano, accion, principal = false) {
+    const nodo = el('button', principal ? 'principal' : '', textoPlano);
+    nodo.type = 'button';
+    nodo.addEventListener('click', accion);
+    return nodo;
+  }
+
+  function pintar(nodos, titulo) {
+    panel.setAttribute('aria-label', titulo);
+    panel.replaceChildren(...nodos);
+  }
 
   // Cadena de raíces, de fuera hacia dentro, para resolver elementos dentro de shadowRoot abiertos.
   function cadenaDe(elemento) {
@@ -165,7 +198,7 @@
       shadow: selectores.slice(0, -1),
       etiqueta: etiquetaDe(elemento),
       moneda: monedaDe(textoPrecio),
-      _elemento: elemento,
+      textoPrecio: textoPrecio.slice(0, MAX_TEXTO_PRECIO),
     };
   }
 
@@ -187,7 +220,7 @@
   }
 
   function ubicarResalte(elemento) {
-    if (!elemento) {
+    if (!elemento || vista !== 'seleccion') {
       resalte.style.display = 'none';
       return;
     }
@@ -212,7 +245,11 @@
       marca.style.top = `${Math.max(0, caja.top - 10)}px`;
       raizPanel.appendChild(marca);
     });
-    cuenta.textContent = String(seleccion.length);
+    if (refs.cuenta) refs.cuenta.textContent = String(seleccion.length);
+  }
+
+  function mostrarAviso(mensaje) {
+    if (refs.aviso) refs.aviso.textContent = mensaje;
   }
 
   function alMoverCursor(evento) {
@@ -220,7 +257,7 @@
   }
 
   function alHacerClic(evento) {
-    if (estaEnPanel(evento)) return;
+    if (vista !== 'seleccion' || estaEnPanel(evento)) return;
     evento.preventDefault();
     evento.stopPropagation();
     const elemento = elementoBajo(evento);
@@ -241,18 +278,18 @@
       mostrarAviso(motivo);
       return;
     }
-    const anclaje = anclajeDe(elemento);
-    seleccion.push({ elemento, anclaje });
+    seleccion.push({ elemento, anclaje: anclajeDe(elemento) });
     mostrarAviso('');
     dibujarMarcas();
   }
 
-  function alPresionarTecla(evento) {
-    if (evento.key === 'Escape') {
-      evento.preventDefault();
-      evento.stopPropagation();
-      terminar();
-    }
+  function anclajesParaGuardar() {
+    return seleccion.map(({ anclaje }) => ({
+      selector: anclaje.selector,
+      shadow: anclaje.shadow,
+      etiqueta: anclaje.etiqueta,
+      moneda: anclaje.moneda,
+    }));
   }
 
   function limpiar() {
@@ -263,16 +300,91 @@
     window.__psSelector = false;
   }
 
-  function terminar() {
-    const anclajes = seleccion.map(({ anclaje }) => ({
-      selector: anclaje.selector,
-      shadow: anclaje.shadow,
-      etiqueta: anclaje.etiqueta,
-      moneda: anclaje.moneda,
-    }));
+  function cancelar() {
+    seleccion.length = 0;
     limpiar();
-    if (anclajes.length === 0) return;
-    // La dirección viaja en el mensaje: con activeTab, sender.tab.url puede venir vacío.
+  }
+
+  function renderSeleccion() {
+    vista = 'seleccion';
+    const aviso = el('div', 'aviso');
+    aviso.setAttribute('aria-live', 'polite');
+    const cuenta = el('span', 'cuenta', String(seleccion.length));
+    const listo = boton('', irAConfirmar, true);
+    listo.append(el('span', '', texto('pc_listo')), ' (', cuenta, ')');
+    refs = { aviso, cuenta, listo };
+    pintar([
+      el('h2', 'titulo', texto('pc_titulo')),
+      el('p', 'ayuda', texto('pc_ayuda', { max: MAX_ANCLAJES })),
+      aviso,
+      el('div', 'acciones', ''),
+    ], texto('pc_titulo'));
+    const acciones = panel.querySelector('.acciones');
+    acciones.append(boton(texto('pc_cancelar'), cancelar), listo);
+    dibujarMarcas();
+    listo.focus();
+  }
+
+  function irAConfirmar() {
+    if (seleccion.length === 0) {
+      mostrarAviso(texto('pc_sin_precio'));
+      return;
+    }
+    vista = 'confirmar';
+    resalte.style.display = 'none';
+    refs = {};
+    const nombre = el('input');
+    nombre.type = 'text';
+    nombre.maxLength = 200;
+    nombre.value = (document.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    nombre.setAttribute('aria-label', texto('pc_nombre'));
+    // Enter en el nombre guarda, igual que el botón principal.
+    nombre.addEventListener('keydown', (evento) => {
+      if (evento.key !== 'Enter') return;
+      evento.preventDefault();
+      enviarGuardado();
+    });
+    const campo = el('label', 'campo');
+    campo.append(el('span', '', texto('pc_nombre')), nombre);
+    const aviso = el('div', 'aviso');
+    aviso.setAttribute('aria-live', 'polite');
+    refs = { aviso, nombre };
+    const guardar = boton(texto('pc_guardar_ahora'), () => enviarGuardado(), true);
+    const acciones = el('div', 'acciones');
+    acciones.append(
+      boton(texto('pc_volver'), renderSeleccion),
+      boton(texto('pc_guardar_despues'), guardarDespues),
+      guardar,
+    );
+    pintar([
+      el('h2', 'titulo', texto('pc_confirmar_titulo')),
+      el('p', 'ayuda', texto('pc_confirmar_ayuda')),
+      el('p', 'precio', texto('pc_precio_elegido', { precio: seleccion[0].anclaje.textoPrecio })),
+      campo,
+      aviso,
+      acciones,
+    ], texto('pc_confirmar_titulo'));
+    nombre.focus();
+    nombre.select();
+  }
+
+  // Guarda en Price Signal con el selector elegido. Mientras espera, el panel no acepta otro envío.
+  function enviarGuardado() {
+    if (enviando) return;
+    enviando = true;
+    refs.aviso.textContent = texto('pc_guardando');
+    panel.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    const nombre = refs.nombre.value.trim();
+    chrome.runtime.sendMessage({ tipo: 'capturar-guardar', anclajes: anclajesParaGuardar(), url: location.href, nombre })
+      .then((respuesta) => renderResultado(respuesta ?? { ok: false, motivo: texto('pc_error_envio') }))
+      .catch(() => renderResultado({ ok: false, motivo: texto('pc_error_envio') }))
+      .finally(() => { enviando = false; });
+  }
+
+  // Lo deja en la lista de pendientes de Price Signal (ventana de la extensión), como antes.
+  function guardarDespues() {
+    const anclajes = anclajesParaGuardar();
+    limpiar();
     try {
       chrome.runtime.sendMessage({ tipo: 'capturas', anclajes, url: location.href }).catch(() => {});
     } catch {
@@ -280,15 +392,43 @@
     }
   }
 
-  function cancelar() {
-    seleccion.length = 0;
-    limpiar();
+  function renderResultado(respuesta) {
+    vista = 'resultado';
+    const cuerpo = [el('h2', 'titulo', texto('pc_titulo'))];
+    if (respuesta.permiso) {
+      cuerpo.push(el('p', 'ayuda', texto('pc_permiso', { origen: respuesta.origen ?? '' })));
+    } else if (!respuesta.ok) {
+      cuerpo.push(el('p', 'aviso', respuesta.motivo || texto('pc_error_envio')));
+    } else if (respuesta.precio) {
+      const frase = respuesta.duplicado ? texto('pc_ya_guardado') : texto('pc_guardado', { precio: formatearPrecio(respuesta.precio) });
+      cuerpo.push(el('p', 'exito', frase));
+      if (respuesta.duplicado) cuerpo.push(el('p', 'precio', formatearPrecio(respuesta.precio)));
+    } else {
+      cuerpo.push(el('p', 'ayuda', texto('pc_guardado_sin_precio')));
+      if (respuesta.motivo) cuerpo.push(el('p', 'aviso', respuesta.motivo));
+    }
+    const acciones = el('div', 'acciones');
+    if (!respuesta.ok && !respuesta.permiso) acciones.append(boton(texto('pc_volver'), irAConfirmar));
+    const cerrar = boton(texto('pc_cerrar'), limpiar, true);
+    acciones.append(cerrar);
+    cuerpo.push(acciones);
+    pintar(cuerpo, texto('pc_titulo'));
+    cerrar.focus();
   }
 
-  raizPanel.querySelector('[data-accion="terminar"]').addEventListener('click', terminar);
-  raizPanel.querySelector('[data-accion="cancelar"]').addEventListener('click', cancelar);
+  function alPresionarTecla(evento) {
+    if (evento.key !== 'Escape') return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    if (vista === 'seleccion' && seleccion.length > 0) {
+      irAConfirmar();
+      return;
+    }
+    cancelar();
+  }
 
   document.addEventListener('mousemove', alMoverCursor, true);
   document.addEventListener('click', alHacerClic, true);
   document.addEventListener('keydown', alPresionarTecla, true);
+  renderSeleccion();
 })();

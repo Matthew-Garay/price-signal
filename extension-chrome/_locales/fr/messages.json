@@ -676,5 +676,104 @@
   },
   "ia_privacidad": {
     "message": "La clé est stockée uniquement sur cet appareil et n’est pas incluse dans les sauvegardes."
+  },
+  "tab_metricas": {
+    "message": "Métriques"
+  },
+  "met_titulo": {
+    "message": "Statistiques"
+  },
+  "met_ventana": {
+    "message": "{dias} derniers jours"
+  },
+  "met_productos": {
+    "message": "Produits"
+  },
+  "met_tiendas": {
+    "message": "Boutiques"
+  },
+  "met_movidas": {
+    "message": "Avec variation"
+  },
+  "met_nota": {
+    "message": "Elle n’utilise que les relevés enregistrés sur cet appareil."
+  },
+  "met_vacio": {
+    "message": "Aucun produit à mesurer pour le moment."
+  },
+  "met_estados": {
+    "message": "État des boutiques"
+  },
+  "met_movimiento": {
+    "message": "Évolution du prix"
+  },
+  "met_subio": {
+    "message": "Hausse"
+  },
+  "met_bajo": {
+    "message": "Baisse"
+  },
+  "met_igual": {
+    "message": "Stable"
+  },
+  "met_sin_datos": {
+    "message": "Données insuffisantes"
+  },
+  "met_bajas": {
+    "message": "Plus fortes baisses"
+  },
+  "met_sin_bajas": {
+    "message": "Aucune baisse sur cette période."
+  },
+  "selector_invalido": {
+    "message": "Le sélecteur CSS n’a pas une syntaxe valide."
+  },
+  "enlace_selector": {
+    "message": "Sélecteur CSS du prix (facultatif)"
+  },
+  "pc_confirmar_titulo": {
+    "message": "Confirmez le prix"
+  },
+  "pc_confirmar_ayuda": {
+    "message": "Price Signal lira ce prix avec le sélecteur que vous avez choisi."
+  },
+  "pc_precio_elegido": {
+    "message": "Prix choisi : {precio}"
+  },
+  "pc_nombre": {
+    "message": "Nom du produit"
+  },
+  "pc_volver": {
+    "message": "Retour"
+  },
+  "pc_guardar_despues": {
+    "message": "Enregistrer plus tard"
+  },
+  "pc_guardar_ahora": {
+    "message": "Enregistrer"
+  },
+  "pc_guardando": {
+    "message": "Enregistrement…"
+  },
+  "pc_guardado": {
+    "message": "Enregistré. J’ai lu {precio} avec votre sélecteur."
+  },
+  "pc_guardado_sin_precio": {
+    "message": "Enregistré. Je n’ai pas encore lu le prix."
+  },
+  "pc_ya_guardado": {
+    "message": "Vous suivez déjà ce lien."
+  },
+  "pc_permiso": {
+    "message": "L’autorisation pour {origen} manque. Acceptez-la dans l’onglet ouvert et le produit sera enregistré automatiquement."
+  },
+  "pc_cerrar": {
+    "message": "Fermer"
+  },
+  "pc_sin_precio": {
+    "message": "Choisissez au moins un prix sur la page."
+  },
+  "pc_error_envio": {
+    "message": "Impossible de se connecter à Price Signal."
   }
 }

@@ -125,11 +125,15 @@ def main():
         comun.inyectar_selector(probador, tab)
         page.wait_for_timeout(300)
         comun.clic_en(page, "document.getElementById('sh').shadowRoot.querySelector('.sp')")
+        # Esc pasa a confirmar y Enter guarda: el anclaje queda en la tienda guardada, que se borra tras leerlo.
         page.keyboard.press("Escape")
-        page.wait_for_timeout(800)
-        capturado = comun.capturas_de(probador).get(f"captura:{tab}") or {}
-        anclaje = capturado.get("anclajes") or []
-        verificar("selector visual guarda un anclaje", bool(anclaje), str(capturado))
+        page.wait_for_timeout(400)
+        page.keyboard.press("Enter")
+        guardado = comun.tienda_guardada(probador, f"{base}/picker") or {}
+        if guardado.get("producto"):
+            msg({"tipo": "eliminar", "id": guardado["producto"]})
+        anclaje = guardado.get("anclajes") or []
+        verificar("selector visual guarda un anclaje", bool(anclaje), str(guardado))
         if anclaje:
             verificar("el anclaje usa shadow", bool(anclaje[0]["shadow"]), str(anclaje))
             # Misma lectura por la ruta de la extensión: pestaña viva -> copia con shadow roots -> cascada offscreen.

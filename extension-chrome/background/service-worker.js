@@ -857,6 +857,8 @@ async function manejarMensaje(mensaje, remitente) {
       await notificarNavegador({ titulo: 'Precio capturado', texto: 'Abre Price Signal para guardarlo en tu watchlist.' });
       return { ok: true };
     }
+    case 'capturar-guardar':
+      return capturarYGuardar(mensaje, remitente);
     case 'editar':
       return editarProducto(mensaje.id, mensaje.cambios ?? {});
     case 'ordenar':
@@ -902,13 +904,51 @@ async function textosActivos() {
   return cargarMensajes(ajustes.idioma);
 }
 
-// El selector de precios es un script clásico: recibe sus textos antes de cargarse.
+// Guardado desde el selector en pantalla. Si falta el permiso del sitio, abre la página de permiso y reanuda el
+// guardado al concederlo. Si hay permiso, guarda el producto con el precio elegido y devuelve el precio que se leyó
+// con ese selector, para confirmarlo en la misma página.
+async function capturarYGuardar(mensaje, remitente) {
+  const anclajes = sanearAnclajes(mensaje.anclajes);
+  if (anclajes.length === 0) return { ok: false, motivo: 'No se eligió ningún precio.' };
+  if (!esHttps(mensaje.url)) return { ok: false, motivo: 'Solo se pueden guardar precios de páginas https.' };
+  const url = mensaje.url;
+  const origen = new URL(url).origin;
+  const datos = { url, anclajes, nombre: String(mensaje.nombre ?? '').trim().slice(0, LIMITES.TEXTO_NOMBRE) };
+  const tienePermiso = await chrome.permissions.contains({ origins: [`${origen}/*`] }).catch(() => false);
+  if (!tienePermiso) {
+    await chrome.storage.session.set({ permisoPendiente: { origen, mensaje: { tipo: 'agregar', datos } } });
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`permiso.html?origen=${encodeURIComponent(origen)}`) });
+    return { ok: false, permiso: true, origen, motivo: 'Falta el permiso de este sitio.' };
+  }
+  const respuesta = await manejarMensaje({ tipo: 'agregar', datos }, remitente);
+  if (!respuesta.ok) return respuesta;
+  const producto = (await leerProductos()).find((p) => p.id === respuesta.id);
+  const tienda = producto?.tiendas.find((t) => t.url === url) ?? producto?.tiendas[0] ?? null;
+  const minor = tienda?.ultimo?.minor;
+  const moneda = producto?.moneda ?? null;
+  const precio = Number.isInteger(minor) && minor > 0 && moneda
+    ? { minor, moneda, decimales: DECIMALES_POR_MONEDA[moneda] ?? 2 }
+    : null;
+  return {
+    ok: true,
+    id: respuesta.id,
+    duplicado: respuesta.duplicado === true,
+    estado: tienda?.estado ?? null,
+    motivo: tienda?.motivo ?? null,
+    precio,
+  };
+}
+
+// El selector de precios es un script clásico: recibe sus textos y el idioma antes de cargarse.
 async function inyectarSelector(tabId) {
-  const { mensajes } = await textosActivos();
+  const { mensajes, idioma } = await textosActivos();
   await chrome.scripting.executeScript({
     target: { tabId },
-    func: (textos) => { window.__psTextos = textos; },
-    args: [mensajes],
+    func: (textos, idiomaElegido) => {
+      window.__psTextos = textos;
+      window.__psIdioma = idiomaElegido;
+    },
+    args: [mensajes, idioma],
   });
   await chrome.scripting.executeScript({ target: { tabId }, files: ['interfaz/punto-y-clic.js'] });
 }

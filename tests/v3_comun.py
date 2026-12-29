@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -192,9 +193,23 @@ def clic_en(pagina, elemento_js):
 
 
 def capturas_de(probador):
-    """Capturas guardadas por el selector (claves captura:<id de pestaña>) en la sesión de la extensión."""
+    """Capturas pendientes (claves captura:<id de pestaña>) en la sesión de la extensión: las que deja «Guardar después»."""
     sesion = probador.evaluate("() => chrome.storage.session.get(null)")
     return {clave: valor for clave, valor in sesion.items() if clave.startswith("captura:")}
+
+
+def tienda_guardada(probador, url, esperar_s=6):
+    """Producto y anclajes de la tienda guardada con esa dirección, o None. El selector visual guarda al confirmar en
+    la página (Esc y luego Enter), así que los anclajes se leen de la tienda. Espera hasta esperar_s segundos."""
+    fin = time.time() + esperar_s
+    while True:
+        for producto in probador.evaluate("(m) => window.enviar(m)", {"tipo": "listar"})["productos"]:
+            for tienda in producto["tiendas"]:
+                if tienda["url"] == url:
+                    return {"producto": producto["id"], "anclajes": tienda.get("anclajes") or []}
+        if time.time() >= fin:
+            return None
+        time.sleep(0.3)
 
 
 def iniciar_servidor(puerto=0):

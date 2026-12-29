@@ -69,6 +69,8 @@ y sale con código 1 si algo falla.
 | `test_extension_v3_deteccion.py` | Detección al navegar: sugiere vincular una página de otra tienda del producto que ya sigues, solo con datos estructurados; insignia; ajuste apagado; vincular desde el aviso | Chromium + openssl |
 | `test_extension_v3_idioma.py` | Idioma de la interfaz: con «Igual que el navegador» los textos salen en español; al elegir inglés o francés cambian la ventana y la página de ajustes, aunque Chrome esté en español; volver a automático restaura el español. Los textos esperados salen de `_locales` | Chromium + openssl |
 | `test_extension_v3_ia.py` | IA opcional en ajustes: la clave con formato inválido se rechaza y conserva el texto; la clave válida se guarda, no aparece en la página ni en el mensaje de estado; el interruptor y el estado sobreviven a recargar; borrar la clave. No llama a la API de Anthropic | Chromium + openssl |
+| `test_extension_v3_captura.py` | Captura con selector en la página: Esc pasa a confirmar el precio elegido en el propio panel, Enter guarda y la tienda queda leída con el selector (estática y con JavaScript) | Chromium + openssl |
+| `test_extension_v3_resumen.py` | Ventana: selector de idioma rápido (inglés y de vuelta a español); selector CSS en el formulario de enlace (inválido no guarda, válido lee 1299.00); pestaña de métricas con cifras y gráficas | Chromium + openssl |
 
 Archivos de apoyo: `comun.py` (ayudas de las pruebas del bot), `v3_comun.py` (servidor HTTPS local,
 certificado temporal y copia de la extensión para las pruebas de la v3) y `ejecutar_todo.py`
