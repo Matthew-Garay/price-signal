@@ -42,7 +42,6 @@
         "https://*/*"
       ],
       "js": [
-        "parser.js",
         "detector.js"
       ],
       "run_at": "document_idle"

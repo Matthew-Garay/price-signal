@@ -2,19 +2,31 @@
 // Precios desde datos estructurados de la página: JSON-LD (Schema.org Product / Offer), microdatos y OpenGraph.
 // Son las fuentes más confiables, porque la tienda los declara para ese fin.
 //
+// El trabajo se divide en dos pasos:
+//   1. recolectarEntrada(documento) lee del DOM lo que la página declara (entrada cruda). Solo lo usa la cascada
+//      y el documento vivo, porque necesita elementos.
+//   2. estructuradosDesdeEntrada(entrada) interpreta esa entrada sin DOM. La usan la cascada (sobre la entrada
+//      recolectada) y el service worker (sobre la entrada que manda el detector de páginas).
+//
 // Cada resultado es { precio, nivel, disponible, validado, datos }:
 //   - precio: { minor, moneda, decimales }. Si la tienda dice que no hay stock, minor es -1 (CENTINELA_SIN_STOCK).
 //   - validado: el valor real aparece en el texto visible de la página.
 //   - datos: { nombre, imagen, identificador } cuando la fuente los trae.
 
 import { parseMoneda } from './moneda.js';
-import { textoVigente, validarContraVisible, precioDeTextoLibre } from './heuristica.js';
+import {
+  textoVigente, textoVisible, validarContraTexto, precioDeTextoLibre, elegirCandidato,
+} from './heuristica.js';
 import { CENTINELA_SIN_STOCK } from '../datos/historial.js';
 
 const MAX_NODOS_JSON = 2000;
 const MAX_PROFUNDIDAD_JSON = 12;
 const MAX_LARGO_NOMBRE = 200;
 const MAX_LARGO_IDENTIFICADOR = 64;
+const MAX_TEXTOS_JSONLD = 50;
+const MAX_LARGO_JSONLD = 500_000;
+const MAX_LARGO_TEXTO = 1_000_000;
+const MAX_LARGO_CAMPO = 500;
 
 const SIN_DATOS = Object.freeze({ nombre: '', imagen: '', identificador: '' });
 
@@ -98,19 +110,17 @@ export function datosDeProducto(producto) {
 }
 
 // Primer precio de JSON-LD. La validación se hace con el precio real, antes de aplicar el centinela de sin stock.
-export function extraerJsonLd(documento) {
-  const textos = [...documento.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent);
+function jsonLdDesde(textos, texto) {
   for (const producto of nodosProducto(parsearJsonLd(textos))) {
     for (const oferta of ofertasDe(producto)) {
       const precio = precioDeOferta(oferta);
       if (!precio) continue;
       const disponible = disponibilidadDe(oferta.availability ?? producto.availability);
-      const validado = validarContraVisible(precio, documento);
       return {
         precio: disponible === false ? { ...precio, minor: CENTINELA_SIN_STOCK } : precio,
         nivel: 'json-ld',
         disponible,
-        validado,
+        validado: validarContraTexto(precio, texto),
         datos: datosDeProducto(producto),
       };
     }
@@ -119,48 +129,116 @@ export function extraerJsonLd(documento) {
 }
 
 // Microdatos (itemprop="price"). Si el texto parece cuota, no se usa.
-export function extraerMicrodatos(documento) {
-  const nodo = documento.querySelector('[itemprop="price"]');
-  if (!nodo) return null;
-  const monedaNodo = documento.querySelector('[itemprop="priceCurrency"]');
-  const moneda = (monedaNodo?.getAttribute('content') || monedaNodo?.textContent || '').trim().toUpperCase() || null;
-  const precio = precioDeTextoLibre(nodo.getAttribute('content') ?? textoVigente(nodo), moneda);
+function microdatosDesde(microdatos, texto) {
+  if (!microdatos) return null;
+  const moneda = String(microdatos.moneda ?? '').trim().toUpperCase() || null;
+  const precio = precioDeTextoLibre(microdatos.texto, moneda);
   if (!precio) return null;
-  const nodoDisponibilidad = documento.querySelector('[itemprop="availability"]');
-  const disponible = disponibilidadDe(nodoDisponibilidad?.getAttribute('href') || nodoDisponibilidad?.getAttribute('content') || '');
+  const disponible = disponibilidadDe(microdatos.disponibilidad);
   return {
     precio: disponible === false ? { ...precio, minor: CENTINELA_SIN_STOCK } : precio,
     nivel: 'microdatos',
     disponible,
-    validado: validarContraVisible(precio, documento),
+    validado: validarContraTexto(precio, texto),
     datos: { ...SIN_DATOS },
   };
 }
 
 // OpenGraph y metadatos de producto (product:price:amount).
-export function extraerOpenGraph(documento) {
-  const meta = (nombre) => documento.querySelector(`meta[property="${nombre}"], meta[name="${nombre}"]`)?.getAttribute('content') ?? '';
-  const bruto = meta('product:price:amount') || meta('og:price:amount');
-  if (!bruto) return null;
-  const moneda = (meta('product:price:currency') || meta('og:price:currency')).trim().toUpperCase() || null;
-  const precio = precioDeTextoLibre(bruto, moneda);
+function openGraphDesde(opengraph, texto) {
+  if (!opengraph?.precio) return null;
+  const moneda = String(opengraph.moneda ?? '').trim().toUpperCase() || null;
+  const precio = precioDeTextoLibre(opengraph.precio, moneda);
   if (!precio) return null;
   return {
     precio,
     nivel: 'opengraph',
     disponible: null,
-    validado: validarContraVisible(precio, documento),
+    validado: validarContraTexto(precio, texto),
     datos: {
-      nombre: meta('og:title').slice(0, MAX_LARGO_NOMBRE),
-      imagen: meta('og:image'),
+      nombre: String(opengraph.titulo ?? '').slice(0, MAX_LARGO_NOMBRE),
+      imagen: String(opengraph.imagen ?? ''),
       identificador: '',
     },
   };
 }
 
-// Todas las fuentes estructuradas que encuentren un precio, en orden de confianza.
+// Lee del documento lo que la página declara. No interpreta precios: eso lo hace estructuradosDesdeEntrada.
+// Entrada: { jsonld: string[], microdatos: {texto, moneda, disponibilidad} | null, opengraph: {precio, moneda, titulo, imagen},
+//            texto: string }. texto es el texto visible de la página, para validar el precio.
+export function recolectarEntrada(documento) {
+  const jsonld = [...documento.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent ?? '');
+  let microdatos = null;
+  const nodo = documento.querySelector('[itemprop="price"]');
+  if (nodo) {
+    const monedaNodo = documento.querySelector('[itemprop="priceCurrency"]');
+    const nodoDisponibilidad = documento.querySelector('[itemprop="availability"]');
+    microdatos = {
+      texto: nodo.getAttribute('content') ?? textoVigente(nodo),
+      moneda: monedaNodo?.getAttribute('content') || monedaNodo?.textContent || '',
+      disponibilidad: nodoDisponibilidad?.getAttribute('href') || nodoDisponibilidad?.getAttribute('content') || '',
+    };
+  }
+  const meta = (nombre) => documento.querySelector(`meta[property="${nombre}"], meta[name="${nombre}"]`)?.getAttribute('content') ?? '';
+  return {
+    jsonld,
+    microdatos,
+    opengraph: {
+      precio: meta('product:price:amount') || meta('og:price:amount'),
+      moneda: meta('product:price:currency') || meta('og:price:currency'),
+      titulo: meta('og:title'),
+      imagen: meta('og:image'),
+    },
+    texto: textoVisible(documento),
+  };
+}
+
+// Todas las fuentes estructuradas que encuentren un precio, en orden de confianza. Sin DOM.
+export function estructuradosDesdeEntrada(entrada) {
+  const texto = String(entrada?.texto ?? '');
+  return [
+    jsonLdDesde(Array.isArray(entrada?.jsonld) ? entrada.jsonld : [], texto),
+    microdatosDesde(entrada?.microdatos ?? null, texto),
+    openGraphDesde(entrada?.opengraph ?? null, texto),
+  ].filter(Boolean);
+}
+
+// Todas las fuentes estructuradas del documento vivo u offscreen. Es lo que usa la cascada.
 export function extraerEstructurados(documento) {
-  return [extraerJsonLd, extraerMicrodatos, extraerOpenGraph]
-    .map((leer) => leer(documento))
-    .filter(Boolean);
+  return estructuradosDesdeEntrada(recolectarEntrada(documento));
+}
+
+// Limpia una entrada que llega de otro contexto (el detector de páginas) antes de interpretarla.
+// Devuelve null si no tiene la forma esperada. Los campos se recortan a tamaños razonables.
+export function sanearEntrada(entrada) {
+  if (!entrada || typeof entrada !== 'object') return null;
+  const cadena = (valor, maximo) => (typeof valor === 'string' ? valor.slice(0, maximo) : '');
+  const jsonld = Array.isArray(entrada.jsonld)
+    ? entrada.jsonld.slice(0, MAX_TEXTOS_JSONLD).map((t) => cadena(t, MAX_LARGO_JSONLD))
+    : [];
+  const microdatos = entrada.microdatos && typeof entrada.microdatos === 'object'
+    ? {
+      texto: cadena(entrada.microdatos.texto, MAX_LARGO_CAMPO),
+      moneda: cadena(entrada.microdatos.moneda, 16),
+      disponibilidad: cadena(entrada.microdatos.disponibilidad, MAX_LARGO_CAMPO),
+    }
+    : null;
+  return {
+    jsonld,
+    microdatos,
+    opengraph: null,
+    texto: cadena(entrada.texto, MAX_LARGO_TEXTO),
+  };
+}
+
+// Producto que una página declara y que se ve en su texto: JSON-LD o microdatos validados. OpenGraph no cuenta,
+// porque no siempre describe un producto. Devuelve { precio, nombre, identificador } o null.
+export function productoDeEntrada(entrada) {
+  const candidato = elegirCandidato(estructuradosDesdeEntrada(entrada).filter((c) => c.validado));
+  if (!candidato || (candidato.nivel !== 'json-ld' && candidato.nivel !== 'microdatos')) return null;
+  return {
+    precio: candidato.precio,
+    nombre: candidato.datos?.nombre ?? '',
+    identificador: candidato.datos?.identificador ?? '',
+  };
 }

@@ -118,7 +118,7 @@ def main():
         verificar("página sin precio no queda ok", t_sin["estado"] not in ("ok", "sin verificar"), t_sin["estado"])
 
         # 10. Selector visual: se inyecta como lo hace el popup (interfaz/punto-y-clic.js). El anclaje elegido
-        # queda en la sesión, y el lector del precio (parser.js) lo lee dentro de un shadow root abierto.
+        # queda en la sesión, y la lectura del precio lo sigue dentro de un shadow root abierto (abajo).
         page = ctx.new_page()
         page.goto(f"{base}/picker")
         tab = comun.pestana_id(probador, f"{base}/picker")
@@ -131,10 +131,6 @@ def main():
         anclaje = capturado.get("anclajes") or []
         verificar("selector visual guarda un anclaje", bool(anclaje), str(capturado))
         if anclaje:
-            page.add_script_tag(path=str(comun.EXT / "parser.js"))
-            lectura = page.evaluate("(a) => PPParser.extraerPrecio(document, {anclajes: a})", anclaje)
-            verificar("anclaje en shadow DOM lee 777.00 = 77700",
-                      lectura.get("ok") and lectura["precio"]["minor"] == 77700, str(lectura))
             verificar("el anclaje usa shadow", bool(anclaje[0]["shadow"]), str(anclaje))
             # Misma lectura por la ruta de la extensión: pestaña viva -> copia con shadow roots -> cascada offscreen.
             page.bring_to_front()

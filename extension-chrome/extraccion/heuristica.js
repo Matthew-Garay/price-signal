@@ -95,11 +95,15 @@ export function contextoEsCuota(elemento) {
 
 // ¿El precio aparece en el texto visible de la página con el mismo valor exacto?
 export function validarContraVisible(precio, documento) {
+  return validarContraTexto(precio, textoVisible(documento));
+}
+
+// Igual que validarContraVisible, pero con el texto visible ya extraído (sirve también fuera del DOM).
+export function validarContraTexto(precio, texto) {
   if (!precio || !(precio.minor > 0)) return false;
-  const texto = textoVisible(documento);
   const decimales = precio.decimales ?? DECIMALES_POR_MONEDA[precio.moneda] ?? 2;
   let revisadas = 0;
-  for (const coincidencia of texto.matchAll(numeroGlobal())) {
+  for (const coincidencia of String(texto ?? '').matchAll(numeroGlobal())) {
     if (++revisadas > MAX_COINCIDENCIAS_VISIBLES) break;
     const valor = interpretarNumero(coincidencia[0], decimales);
     if (Number.isFinite(valor) && Math.round(valor * 10 ** decimales) === precio.minor) return true;

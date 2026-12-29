@@ -33,13 +33,11 @@ Pruebas de la extensión (`extension-chrome/`) con Node 18 o superior. No las ej
 
 ```
 node --test tests/pruebas.js
-node --test tests/test_parser.mjs
 ```
 
-- `pruebas.js`: módulos de monedas, historial, almacén, exportación, heurística, estructurados, selector,
-  IA (sin red), alertas, cola y revisión; service worker con `chrome` simulado; y comprobaciones de coherencia entre
-  páginas, mensajes, locales, imports, manifest y content script.
-- `test_parser.mjs`: parser de precios (`parser.js`), que usan el detector, la captura y la lectura offscreen.
+- `pruebas.js`: módulos de monedas, historial, almacén, exportación, heurística, estructurados (incluida la
+  entrada cruda del detector), selector, IA (sin red), alertas, cola y revisión; service worker con `chrome` simulado;
+  y comprobaciones de coherencia entre páginas, mensajes, locales, imports, manifest y content script.
 
 Para la extracción sobre páginas reales (captcha, Shadow DOM, datos estructurados), `tienda-prueba.html` corre
 19 escenarios en Chromium. Sirve la raíz del proyecto por HTTP y abre la página:

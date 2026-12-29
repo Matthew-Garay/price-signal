@@ -21,6 +21,7 @@ import { MS_MINUTO, estadisticas } from '../datos/historial.js';
 import { csvTienda, sanearListaProductos } from '../datos/exportar.js';
 import { sanearAnclajes } from '../extraccion/selector.js';
 import { DECIMALES_POR_MONEDA } from '../extraccion/moneda.js';
+import { sanearEntrada, productoDeEntrada } from '../extraccion/estructurados.js';
 
 // ---------- Constantes ----------
 
@@ -726,8 +727,16 @@ export function similitudNombres(a, b) {
 }
 
 // Guarda una sugerencia solo si la página coincide con un producto que ya sigues.
-async function registrarDeteccion(datos) {
-  if (!esHttps(datos.url) || !datos.precio) return { ok: false, motivo: 'no es una página https de producto' };
+// El detector manda la entrada cruda de la página (JSON-LD, microdatos y texto visible); aquí se interpreta y valida.
+async function registrarDeteccion(mensaje) {
+  const hallazgo = productoDeEntrada(sanearEntrada(mensaje.entrada));
+  if (!esHttps(mensaje.url) || !hallazgo) return { ok: false, motivo: 'no es una página https de producto' };
+  const datos = {
+    url: mensaje.url,
+    nombre: String(hallazgo.nombre || mensaje.titulo || '').slice(0, 200),
+    identificador: String(hallazgo.identificador || '').slice(0, 80),
+    precio: { minor: hallazgo.precio.minor, moneda: hallazgo.precio.moneda, decimales: hallazgo.precio.decimales },
+  };
   const ajustes = await leerAjustes();
   if (ajustes.sugerir === false) return { ok: true, sugerida: false, motivo: 'desactivado' };
   const productos = await leerProductos();

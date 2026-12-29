@@ -1061,10 +1061,91 @@ test('pagina-vista sin pestaña no lee nada', async () => {
   assert.equal(r.leida, false);
 });
 
+// Entrada cruda que manda el detector (detector.js): JSON-LD de un producto y su texto visible.
+function entradaDeProducto(nombre, sku, precioTexto, texto) {
+  return {
+    jsonld: [JSON.stringify({ '@type': 'Product', name: nombre, sku, offers: { price: precioTexto, priceCurrency: 'MXN' } })],
+    microdatos: null,
+    opengraph: null,
+    texto,
+  };
+}
+
 test('detectado sin coincidencia no crea sugerencia', async () => {
-  const r = await enviar({ tipo: 'detectado', url: 'https://otra.ejemplo/zz', nombre: 'Plancha de vapor', precio: 500 });
+  const entrada = entradaDeProducto('Plancha de vapor', 'PL-9', '500.00', 'Plancha de vapor $500.00 MXN');
+  const r = await enviar({ tipo: 'detectado', url: 'https://otra.ejemplo/zz', titulo: 'Plancha', entrada });
   assert.equal(r.ok, true);
   assert.equal(r.sugerida, false);
+});
+
+test('detectado sin datos de producto válidos responde sin error', async () => {
+  const sinProducto = await enviar({ tipo: 'detectado', url: 'https://otra.ejemplo/zz', titulo: 'x', entrada: null });
+  assert.equal(sinProducto.ok, false);
+  const sinVisible = await enviar({
+    tipo: 'detectado', url: 'https://otra.ejemplo/zz', titulo: 'x',
+    entrada: entradaDeProducto('Plancha', 'PL-9', '500.00', 'texto sin el precio'),
+  });
+  assert.equal(sinVisible.ok, false, 'un precio que no se ve en la página no se detecta');
+});
+
+test('detector: JSON-LD validado se interpreta sin DOM', () => {
+  const entrada = EST.sanearEntrada(entradaDeProducto('Audífonos', 'AX-1', '4699.00', 'Audífonos AX-1 $4,699.00 MXN'));
+  assert.deepEqual(EST.productoDeEntrada(entrada), {
+    precio: { minor: 469900, moneda: 'MXN', decimales: 2 },
+    nombre: 'Audífonos',
+    identificador: 'AX-1',
+  });
+});
+
+test('detector: un precio que no aparece en el texto visible no cuenta', () => {
+  const entrada = EST.sanearEntrada(entradaDeProducto('Audífonos', 'AX-1', '4699.00', 'Otro texto sin ese precio'));
+  assert.equal(EST.productoDeEntrada(entrada), null);
+});
+
+test('detector: OpenGraph no basta para detectar un producto', () => {
+  const entrada = {
+    jsonld: [], microdatos: null,
+    opengraph: { precio: '500', moneda: 'MXN', titulo: 'Plancha', imagen: '' },
+    texto: 'Plancha 500 MXN',
+  };
+  assert.equal(EST.productoDeEntrada(entrada), null);
+});
+
+test('detector: microdatos sin stock se detectan con el centinela de sin stock', () => {
+  const entrada = {
+    jsonld: [],
+    microdatos: { texto: '1299', moneda: 'MXN', disponibilidad: 'https://schema.org/OutOfStock' },
+    opengraph: null,
+    texto: 'Cafetera 1299 MXN agotado',
+  };
+  const hallazgo = EST.productoDeEntrada(EST.sanearEntrada(entrada));
+  assert.equal(hallazgo.precio.minor, H.CENTINELA_SIN_STOCK);
+});
+
+test('sanearEntrada descarta formas inesperadas y recorta los campos', () => {
+  assert.equal(EST.sanearEntrada(null), null);
+  assert.equal(EST.sanearEntrada('texto'), null);
+  assert.deepEqual(EST.sanearEntrada({ jsonld: 'no es lista' }).jsonld, []);
+  assert.equal(EST.sanearEntrada({ jsonld: Array.from({ length: 80 }, () => '{}') }).jsonld.length, 50);
+  assert.equal(EST.sanearEntrada({ texto: 'x'.repeat(2_000_000) }).texto.length, 1_000_000);
+});
+
+// Casos que estaban en test_parser.mjs (parser.js, ya retirado). Ahora se prueban contra los módulos.
+test('formatos de precio y textos que no son precio (antes en test_parser.mjs)', () => {
+  assert.equal(M.parseMoneda('1 299 MXN').minor, 129900);
+  assert.equal(M.parseMoneda('4 699,50', 'MXN').minor, 469950);
+  assert.equal(M.parseMoneda('1,299.50', 'MXN').minor, 129950);
+  assert.deepEqual(M.parseMoneda('MX$4,699').moneda, 'MXN');
+  assert.equal(M.parseMoneda('1.000.000', 'MXN').minor, 100000000);
+  assert.equal(M.parseMoneda('Precio: $1,299.00 MXN').minor, 129900);
+  assert.equal(M.parseMoneda('\n  $ 849\n  IVA incluido 16%', 'MXN').minor, 84900);
+  assert.equal(M.parseMoneda(4699, 'MXN').minor, 469900);
+  assert.equal(HEU.precioDeTextoLibre('12x $399'), null);
+  assert.equal(HEU.precioDeTextoLibre('Ahorras $500'), null);
+  assert.equal(HEU.precioDeTextoLibre('Envío gratis'), null);
+  assert.equal(HEU.precioDeTextoLibre('gratis'), null);
+  assert.equal(EST.disponibilidadDe('https://schema.org/OutOfStock'), false);
+  assert.equal(EST.disponibilidadDe('https://schema.org/InStock'), true);
 });
 
 test('mensaje desconocido responde sin error', async () => {

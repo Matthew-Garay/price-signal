@@ -1,8 +1,11 @@
-// Detección al navegar: corre en páginas https y solo lee datos estructurados de producto
-// (JSON-LD o microdatos). No guarda nada aquí y no envía nada fuera del navegador:
-// solo manda el resultado a la extensión, que decide si hay una coincidencia con tus productos.
+// Price Signal · detector.js
+// Detección al navegar. Es un script de contenido clásico (MV3 no admite módulos aquí), así que no interpreta
+// precios: solo reúne lo que la página declara como producto (JSON-LD y microdatos) y su texto visible, y lo envía
+// al service worker. El service worker lo interpreta y valida con extraccion/estructurados.js, igual que la cascada.
+// No guarda nada aquí y no envía nada fuera del navegador.
+
 (() => {
-  if (window.__psDetector || !globalThis.PPParser) return;
+  if (window.__psDetector) return;
   window.__psDetector = true;
 
   // Solo avisa a la extensión que se abrió esta página; la extensión decide si es una tienda que sigues.
@@ -10,22 +13,42 @@
     chrome.runtime.sendMessage({ tipo: 'pagina-vista' }).catch(() => {});
   }
 
-  let lectura;
-  try {
-    lectura = PPParser.extraerPrecio(document, {});
-  } catch {
-    return;
-  }
-  // Sin datos estructurados no hay certeza de que la página sea un producto: se ignora.
-  if (!lectura || !lectura.ok || !lectura.validado || !lectura.precio) return;
-  if (lectura.nivel !== 'json-ld' && lectura.nivel !== 'microdatos') return;
+  const OMITIR = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  const MAX_TEXTO = 1_000_000;
 
-  const { precio } = lectura;
+  // Mismo criterio que textoVisible() de extraccion/heuristica.js: texto de la página sin scripts, estilos ni plantillas.
+  const textoVisible = () => {
+    if (!document.body) return '';
+    const recorredor = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const partes = [];
+    for (let nodo = recorredor.nextNode(); nodo; nodo = recorredor.nextNode()) {
+      if (!OMITIR.has(nodo.parentElement?.tagName)) partes.push(nodo.textContent);
+    }
+    return partes.join(' ').replace(/\s+/g, ' ').slice(0, MAX_TEXTO);
+  };
+
+  const jsonld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent ?? '');
+  const nodoPrecio = document.querySelector('[itemprop="price"]');
+
+  // Sin datos de producto no hay certeza de que la página sea un producto: no se envía nada más.
+  if (!jsonld.some((t) => t.includes('Product')) && !nodoPrecio) return;
+
+  // Un precio tachado no es el precio vigente: el microdato dentro de <s>, <del> o <strike> se omite.
+  let microdatos = null;
+  if (nodoPrecio && !nodoPrecio.closest('s, del, strike')) {
+    const monedaNodo = document.querySelector('[itemprop="priceCurrency"]');
+    const disponibilidadNodo = document.querySelector('[itemprop="availability"]');
+    microdatos = {
+      texto: nodoPrecio.getAttribute('content') ?? nodoPrecio.textContent ?? '',
+      moneda: monedaNodo?.getAttribute('content') || monedaNodo?.textContent || '',
+      disponibilidad: disponibilidadNodo?.getAttribute('href') || disponibilidadNodo?.getAttribute('content') || '',
+    };
+  }
+
   chrome.runtime.sendMessage({
     tipo: 'detectado',
     url: location.href,
-    nombre: String(lectura.datos?.nombre ?? document.title ?? '').slice(0, 200),
-    identificador: String(lectura.datos?.identificador ?? '').slice(0, 80),
-    precio: { minor: precio.minor, moneda: precio.moneda, decimales: precio.decimales },
+    titulo: String(document.title ?? ''),
+    entrada: { jsonld, microdatos, opengraph: null, texto: textoVisible() },
   }).catch(() => {});
 })();
