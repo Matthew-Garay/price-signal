@@ -8,9 +8,10 @@
 //   tienePermiso(url)                          -> bool (permiso del sitio)
 //   permitidoPorRobots(url)                    -> bool (robots.txt)
 //   descargar(url)                             -> { html, muro } | { bloqueado, motivo } | { error, motivo }
-//   leerHtml(html, tienda, moneda)             -> lectura de extraccion/cascada (sin DOM vivo)
-//   leerEnVentana(tienda, moneda)              -> lectura en ventana minimizada (JavaScript)
-//   leerEnPestana(tabId, tienda, moneda)       -> lectura de una pestaña abierta
+//   leerHtml(html, tienda, moneda, opciones)   -> lectura de extraccion/cascada (sin DOM vivo)
+//   leerEnVentana(tienda, moneda, opciones)    -> lectura en ventana minimizada (JavaScript)
+//   leerEnPestana(tabId, tienda, moneda, opciones) -> lectura de una pestaña abierta
+//   opciones.usarIa: true solo en lecturas que pide la persona (agregar, revisar ahora). Las automáticas no usan IA.
 //   emitir(producto, alertas)                  -> envía las alertas (navegador y canales)
 //   ahora() / aleatorio()                      -> reloj y azar (inyectables para pruebas)
 
@@ -108,7 +109,8 @@ export function evaluarLectura(serie, nuevo, pendiente = null) {
 export function aplicarLectura(producto, tienda, lectura, t) {
   if (!lectura.ok) {
     tienda.estado = lectura.bloqueado ? 'bloqueado' : 'sin precio';
-    tienda.motivo = lectura.motivo ?? 'No se encontró un precio.';
+    // El detalle dice por qué falló el último recurso (por ejemplo, la IA), si lo hubo.
+    tienda.motivo = [lectura.motivo ?? 'No se encontró un precio.', lectura.detalle].filter(Boolean).join(': ');
     return;
   }
   const { precio } = lectura;
@@ -171,7 +173,7 @@ export async function revisarTienda(producto, tienda, t, ajustes, opciones, deps
       return null;
     }
     if (opciones.tabId !== undefined) {
-      const lectura = await deps.leerEnPestana(opciones.tabId, tienda, producto.moneda);
+      const lectura = await deps.leerEnPestana(opciones.tabId, tienda, producto.moneda, { usarIa: opciones.usarIa === true });
       // En lectura automática, una lectura sin fuente confiable no cambia el estado de la tienda.
       if (opciones.soloConfiables && !NIVELES_CONFIABLES.has(lectura.nivel)) return null;
       aplicarLectura(producto, tienda, lectura, t);
@@ -188,10 +190,11 @@ export async function revisarTienda(producto, tienda, t, ajustes, opciones, deps
       tienda.motivo = descarga.motivo;
       return null;
     }
-    let lectura = await deps.leerHtml(descarga.html, tienda, producto.moneda);
+    const lecturaOpciones = { usarIa: opciones.usarIa === true };
+    let lectura = await deps.leerHtml(descarga.html, tienda, producto.moneda, lecturaOpciones);
     // Solo se abre la ventana si el HTML no dio un precio validado. Algunas páginas lo pintan con JavaScript.
     if ((!lectura.ok || !lectura.validado) && !lectura.bloqueado && ajustes.escalarJs) {
-      lectura = await deps.leerEnVentana(tienda, producto.moneda);
+      lectura = await deps.leerEnVentana(tienda, producto.moneda, lecturaOpciones);
     }
     // Si la tienda redirigió a un muro de inicio de sesión o CAPTCHA y la ventana tampoco dio precio, queda bloqueada.
     if (!lectura.ok && descarga.muro) {

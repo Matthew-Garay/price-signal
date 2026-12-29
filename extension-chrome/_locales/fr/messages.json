@@ -536,8 +536,11 @@
   "version_texto": {
     "message": "Price Signal {v}"
   },
+  "aj_idioma_auto": {
+    "message": "Comme le navigateur"
+  },
   "aj_idioma_nota": {
-    "message": "La langue suit celle de votre navigateur."
+    "message": "Automatique utilise la langue de votre navigateur. Un changement recharge la page."
   },
   "aj_umbral_rango": {
     "message": "L'alerte de baisse va de 1 à 90 %."
@@ -637,5 +640,41 @@
   },
   "pc_limite": {
     "message": "Vous pouvez marquer jusqu'à {max} prix."
+  },
+  "ia_titulo": {
+    "message": "Intelligence artificielle (facultatif)"
+  },
+  "ia_activa": {
+    "message": "L’utiliser quand je ne trouve pas le prix autrement"
+  },
+  "ia_nota": {
+    "message": "Elle n’est utilisée que pour les lectures que vous demandez (ajout, vérification maintenant, lecture de l’onglet). Elle envoie à Anthropic jusqu’à 12 courts textes de la page contenant un montant, avec votre propre clé. Sans clé, rien n’est envoyé."
+  },
+  "ia_clave": {
+    "message": "Clé de l’API Anthropic"
+  },
+  "ia_guardar": {
+    "message": "Enregistrer la clé"
+  },
+  "ia_borrar": {
+    "message": "Supprimer la clé"
+  },
+  "ia_con_clave": {
+    "message": "Clé enregistrée. L’IA n’est utilisée que si elle est activée."
+  },
+  "ia_sin_clave": {
+    "message": "Aucune clé enregistrée."
+  },
+  "ia_guardado": {
+    "message": "Clé enregistrée."
+  },
+  "ia_borrado": {
+    "message": "Clé supprimée."
+  },
+  "ia_formato": {
+    "message": "La clé ne ressemble pas à une clé d’API."
+  },
+  "ia_privacidad": {
+    "message": "La clé est stockée uniquement sur cet appareil et n’est pas incluse dans les sauvegardes."
   }
 }

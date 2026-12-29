@@ -23,6 +23,9 @@ export const LIMITES = Object.freeze({
 export const INTERVALO = Object.freeze({ min: 60, max: 7200, defecto: 360 });
 
 // Ajustes generales. Se guardan como claves sueltas de chrome.storage.local (así están en las versiones previas).
+// Idioma de la interfaz: "auto" sigue al navegador. Los idiomas con textos están en _locales/.
+export const PREFERENCIAS_IDIOMA = Object.freeze(['auto', 'es', 'en', 'pt', 'fr']);
+
 export const AJUSTES_DEFECTO = Object.freeze({
   rearme: 0,
   umbralCaida: 15,
@@ -32,6 +35,7 @@ export const AJUSTES_DEFECTO = Object.freeze({
   leerPaginasVistas: true,
   monedaDestino: 'original',
   avisoCualquierCambio: false,
+  idioma: 'auto',
 });
 
 // Las tasas se descargan una vez al día.
@@ -66,6 +70,9 @@ export function sanearAjustes(cambios = {}) {
     limpios.monedaDestino = /^[A-Z]{3}$/.test(valor) ? valor : 'original';
   }
   if ('avisoCualquierCambio' in cambios) limpios.avisoCualquierCambio = cambios.avisoCualquierCambio === true;
+  if ('idioma' in cambios) {
+    limpios.idioma = PREFERENCIAS_IDIOMA.includes(cambios.idioma) ? cambios.idioma : AJUSTES_DEFECTO.idioma;
+  }
   return limpios;
 }
 
@@ -90,6 +97,32 @@ export async function guardarAjustes(cambios = {}, area = areaPorDefecto()) {
   const limpios = sanearAjustes(cambios);
   if (Object.keys(limpios).length) await area.set(limpios);
   return leerAjustes(area);
+}
+
+// Configuración de la IA opcional. Va en su propia clave, separada de los ajustes, para que la clave de API no entre
+// en las copias de respaldo ni en la exportación. Se guarda en este equipo, sin sincronizar.
+export const CLAVE_IA = 'iaConfig';
+const LARGO_MINIMO_CLAVE_IA = 20;
+
+export async function leerIa(area = areaPorDefecto()) {
+  const datos = await area.get({ [CLAVE_IA]: { activa: false, clave: '' } });
+  const guardado = datos[CLAVE_IA] && typeof datos[CLAVE_IA] === 'object' ? datos[CLAVE_IA] : {};
+  return {
+    activa: guardado.activa === true,
+    clave: typeof guardado.clave === 'string' ? guardado.clave : '',
+  };
+}
+
+// Cambia la IA: "activa" (booleano) y/o "clave" (texto; vacío la borra). Nunca devuelve la clave.
+export async function guardarIa(cambios = {}, area = areaPorDefecto()) {
+  const actual = await leerIa(area);
+  const clave = 'clave' in cambios ? String(cambios.clave ?? '').trim() : actual.clave;
+  if (clave && (clave.length < LARGO_MINIMO_CLAVE_IA || clave.length > 200 || /\s/.test(clave))) {
+    return { ok: false, motivo: 'La clave no tiene el formato de una clave de API.' };
+  }
+  const nuevo = { activa: 'activa' in cambios ? cambios.activa === true : actual.activa, clave };
+  await area.set({ [CLAVE_IA]: nuevo });
+  return { ok: true, configuracion: { activa: nuevo.activa, tieneClave: nuevo.clave !== '' } };
 }
 
 export async function leerTasas(area = areaPorDefecto()) {

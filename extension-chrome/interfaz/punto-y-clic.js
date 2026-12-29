@@ -20,9 +20,10 @@
   const PATRON_CUOTA = /\b(?:msi|meses\s+sin\s+intereses|sin\s+intereses|al\s+mes|ahorr(?:as|a|o)|cup[oó]n)\b|\b\d{1,2}\s*x\s*\$?\s*\d/i;
   const seleccion = [];
 
-  // Texto de chrome.i18n con sustitución de {nombre}. Si falta la clave, se muestra la clave.
+  // Texto en el idioma elegido en ajustes: el service worker deja los mensajes en window.__psTextos antes de cargar
+  // este archivo. Con chrome.i18n solo como respaldo. Si falta la clave, se muestra la clave.
   function texto(clave, variables = {}) {
-    let mensaje = chrome.i18n.getMessage(clave) || clave;
+    let mensaje = window.__psTextos?.[clave] || chrome.i18n.getMessage(clave) || clave;
     for (const [nombre, valor] of Object.entries(variables)) {
       mensaje = mensaje.replaceAll(`{${nombre}}`, String(valor));
     }

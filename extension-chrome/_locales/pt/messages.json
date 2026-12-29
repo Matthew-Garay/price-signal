@@ -536,8 +536,11 @@
   "version_texto": {
     "message": "Price Signal {v}"
   },
+  "aj_idioma_auto": {
+    "message": "Igual ao navegador"
+  },
   "aj_idioma_nota": {
-    "message": "O idioma segue o do seu navegador."
+    "message": "Automático usa o idioma do seu navegador. Ao mudar, a página é recarregada."
   },
   "aj_umbral_rango": {
     "message": "O aviso de queda vai de 1 a 90 %."
@@ -637,5 +640,41 @@
   },
   "pc_limite": {
     "message": "Pode marcar até {max} preços."
+  },
+  "ia_titulo": {
+    "message": "Inteligência artificial (opcional)"
+  },
+  "ia_activa": {
+    "message": "Usar quando não encontro o preço de outra forma"
+  },
+  "ia_nota": {
+    "message": "Só é usada em leituras que você pede (adicionar, revisar agora, ler a aba). Envia à Anthropic até 12 textos curtos da página que contêm um valor, com a sua própria chave. Sem chave, nada é enviado."
+  },
+  "ia_clave": {
+    "message": "Chave da API da Anthropic"
+  },
+  "ia_guardar": {
+    "message": "Salvar chave"
+  },
+  "ia_borrar": {
+    "message": "Apagar chave"
+  },
+  "ia_con_clave": {
+    "message": "Chave salva. A IA é usada somente se estiver ativa."
+  },
+  "ia_sin_clave": {
+    "message": "Nenhuma chave salva."
+  },
+  "ia_guardado": {
+    "message": "Chave salva."
+  },
+  "ia_borrado": {
+    "message": "Chave apagada."
+  },
+  "ia_formato": {
+    "message": "A chave não tem o formato de uma chave de API."
+  },
+  "ia_privacidad": {
+    "message": "A chave fica salva somente neste dispositivo e não entra nas cópias de segurança."
   }
 }

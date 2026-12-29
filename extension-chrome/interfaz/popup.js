@@ -2,12 +2,17 @@
 // Ventana de la barra de herramientas: watchlist, detalle de un producto, captura y alta.
 // Es un módulo ES. Lo puro (historial, monedas, exportación) se importa de datos/ y extraccion/. Todo lo que necesita
 // red o almacenamiento pasa por el service worker con mensajes ({ tipo, ... }).
-// Textos: chrome.i18n (carpeta _locales). Todo texto que viene de una tienda se escribe con textContent; no hay innerHTML.
+// Textos: el idioma elegido en ajustes (interfaz/textos.js, carpeta _locales). Todo texto que viene de una tienda se
+// escribe con textContent; no hay innerHTML.
 
 import { valorEn, MS_MINUTO, MS_DIA } from '../datos/historial.js';
 import { csvTienda, nombreArchivo, BOM_UTF8 } from '../datos/exportar.js';
 import { DECIMALES_POR_MONEDA, aTexto } from '../extraccion/moneda.js';
 import { convertirMinor } from '../extraccion/moneda-cambio.js';
+import { cargarMensajes, crearT } from './textos.js';
+
+// Estado de textos: se llena al arrancar (cargarIdioma). Hasta entonces T devuelve la clave.
+const estadoTextos = { t: null, idioma: 'es' };
 
 const RANGOS = [
   { clave: '30', dias: 30, etiqueta: 'rango_30' },
@@ -57,14 +62,12 @@ const estado = {
 const $ = (selector, raiz = document) => raiz.querySelector(selector);
 const $$ = (selector, raiz = document) => [...raiz.querySelectorAll(selector)];
 
-// Texto de chrome.i18n con sustitución de {nombre}. Si falta la clave, se muestra la clave.
+// Texto en el idioma elegido, con sustitución de {nombre}. Si falta la clave, se muestra la clave.
 function T(clave, variables = {}) {
-  let texto = chrome.i18n.getMessage(clave) || clave;
-  for (const [nombre, valor] of Object.entries(variables)) texto = texto.replaceAll(`{${nombre}}`, String(valor));
-  return texto;
+  return estadoTextos.t ? estadoTextos.t(clave, variables) : clave;
 }
 
-const idioma = () => chrome.i18n.getUILanguage() || 'es';
+const idioma = () => estadoTextos.idioma;
 const decimalesDe = (moneda) => DECIMALES_POR_MONEDA[moneda || 'MXN'] ?? 2;
 
 // Crea nodos sin innerHTML. props: class, text, on (eventos), attrs, y cualquier atributo.
@@ -1058,10 +1061,12 @@ async function permisoOPestana(origen, mensaje) {
 }
 
 // Guarda un producto nuevo o una tienda extra.
-async function guardarNuevo({ url, anclajes = [], campos, vincularA = null, clave = null }) {
+// borrador: { nombre, formulario, valores }. Ya se borró al enviar; si no se guarda, vuelve al formulario.
+async function guardarNuevo({ url, anclajes = [], campos, vincularA = null, clave = null, borrador = null }) {
   const origen = urlOrigen(url);
   if (!origen) {
     aviso(T('url_invalida'), 'error');
+    await devolverBorrador(borrador);
     return;
   }
   const mensaje = vincularA
@@ -1069,11 +1074,13 @@ async function guardarNuevo({ url, anclajes = [], campos, vincularA = null, clav
     : { tipo: 'agregar', datos: { url, anclajes, ...campos } };
   if (!(await permisoOPestana(origen, mensaje))) {
     aviso(T('permiso_en_pestana'));
+    await devolverBorrador(borrador);
     return;
   }
   const respuesta = await enviar(mensaje);
   if (!respuesta.ok) {
     aviso(respuesta.motivo, 'error');
+    await devolverBorrador(borrador);
     return;
   }
   if (clave) await chrome.storage.session.remove(clave);
@@ -1088,6 +1095,52 @@ async function guardarNuevo({ url, anclajes = [], campos, vincularA = null, clav
   if (respuesta.coincidencia) mostrarFusion(respuesta.id, respuesta.coincidencia);
   else cambiarPestana('watchlist');
 }
+
+// ---------- Borradores de los formularios ----------
+
+// Lo escrito en los formularios se guarda en la sesión del navegador. Así no se pierde si la ventana se cierra
+// (por ejemplo, al iniciar una captura en la página). Se borra cuando el producto se guarda.
+const BORRADORES = { enlace: 'borrador:enlace', guardar: 'borrador:guardar' };
+const camposBorrables = (formulario) => [...formulario.elements].filter((campo) =>
+  campo.name && !['radio', 'submit', 'button'].includes(campo.type));
+
+// Las escrituras y los borrados van en orden. Un "change" (al perder el foco al pulsar Guardar) puede escribir el
+// borrador justo antes de que se borre; en ese orden, el borrador no debe volver a aparecer.
+let colaBorradores = Promise.resolve();
+function encolarBorrador(tarea) {
+  colaBorradores = colaBorradores.then(tarea).catch(() => {});
+  return colaBorradores;
+}
+
+function guardarBorrador(nombre, formulario) {
+  const valores = Object.fromEntries(camposBorrables(formulario).map((campo) => [campo.name, campo.value]));
+  return encolarBorrador(() => chrome.storage.session.set({ [BORRADORES[nombre]]: valores }));
+}
+
+async function restaurarBorrador(nombre, formulario) {
+  const { [BORRADORES[nombre]]: valores } = await chrome.storage.session.get(BORRADORES[nombre]);
+  if (!valores) return;
+  for (const campo of camposBorrables(formulario)) {
+    if (campo.name in valores) campo.value = String(valores[campo.name]);
+  }
+}
+
+async function borrarBorrador(nombre, formulario) {
+  await encolarBorrador(() => chrome.storage.session.remove(BORRADORES[nombre]));
+  formulario.reset();
+}
+
+// Al enviar, el formulario se limpia y el borrador se borra de inmediato. Si el producto no se guarda (dirección
+// inválida, permiso pendiente o error), los valores vuelven al formulario y al borrador.
+async function devolverBorrador(borrador) {
+  if (!borrador) return;
+  for (const campo of camposBorrables(borrador.formulario)) {
+    if (campo.name in borrador.valores) campo.value = String(borrador.valores[campo.name]);
+  }
+  await guardarBorrador(borrador.nombre, borrador.formulario);
+}
+
+const valoresDe = (formulario) => Object.fromEntries(camposBorrables(formulario).map((campo) => [campo.name, campo.value]));
 
 // ---------- Tema, pestañas y textos ----------
 
@@ -1125,7 +1178,7 @@ function cambiarPestana(nombre) {
   }
 }
 
-// Coloca los textos de chrome.i18n en los elementos marcados con data-i18n*.
+// Coloca los textos del idioma elegido en los elementos marcados con data-i18n*.
 function aplicarTextos() {
   document.documentElement.lang = idioma().split('-')[0];
   document.title = T('marca');
@@ -1164,6 +1217,16 @@ function equivalenteDe(tienda, moneda) {
 }
 
 // ---------- Carga y eventos ----------
+
+// Textos en el idioma que eligió la persona en ajustes. Si no se pueden leer, quedan las claves (no se rompe la ventana).
+async function cargarIdioma() {
+  const respuesta = await enviar({ tipo: 'idioma' });
+  const preferencia = respuesta?.ok ? respuesta.preferencia : 'auto';
+  const cargados = await cargarMensajes(preferencia).catch(() => null);
+  if (!cargados) return;
+  estadoTextos.idioma = cargados.idioma;
+  estadoTextos.t = crearT(cargados.mensajes);
+}
 
 async function cargarDatos() {
   const respuesta = await enviar({ tipo: 'listar' });
@@ -1242,7 +1305,12 @@ function conectarEventos() {
     const indice = Number(evento.currentTarget.querySelector('input[name="ancla"]:checked')?.value ?? 0);
     const anclaje = captura.anclajes[indice] ?? captura.anclajes[0];
     const vincular = evento.currentTarget.elements.vincular.value;
-    void guardarNuevo({ url: captura.url, anclajes: [anclaje], campos, vincularA: vincular || null, clave: captura.clave });
+    const formulario = evento.currentTarget;
+    const borrador = { nombre: 'guardar', formulario, valores: valoresDe(formulario) };
+    const argumentos = {
+      url: captura.url, anclajes: [anclaje], campos, vincularA: vincular || null, clave: captura.clave, borrador,
+    };
+    void borrarBorrador(borrador.nombre, formulario).then(() => guardarNuevo(argumentos));
   });
 
   $('#form-enlace').addEventListener('submit', (evento) => {
@@ -1255,8 +1323,16 @@ function conectarEventos() {
     }
     // Si se elige un producto en "Vincular a", esta dirección es otra tienda de ese producto.
     const vincularA = formulario.elements.vincular.value || estado.vincularA || null;
-    void guardarNuevo({ url: formulario.elements.url.value.trim(), campos, vincularA });
+    const borrador = { nombre: 'enlace', formulario, valores: valoresDe(formulario) };
+    const argumentos = { url: formulario.elements.url.value.trim(), campos, vincularA, borrador };
+    void borrarBorrador(borrador.nombre, formulario).then(() => guardarNuevo(argumentos));
   });
+
+  // Cada cambio se guarda como borrador: si la ventana se cierra, lo escrito sigue ahí al volver a abrirla.
+  for (const [nombre, formulario] of [['enlace', $('#form-enlace')], ['guardar', $('#form-guardar')]]) {
+    formulario.addEventListener('input', () => void guardarBorrador(nombre, formulario));
+    formulario.addEventListener('change', () => void guardarBorrador(nombre, formulario));
+  }
 
   $('#fusion-si').addEventListener('click', async () => {
     if (!estado.fusion) return;
@@ -1287,6 +1363,7 @@ function conectarEventos() {
 // ---------- Arranque ----------
 
 async function iniciar() {
+  await cargarIdioma();
   const preferencias = await chrome.storage.local.get({ tema: 'claro' });
   estado.tema = preferencias.tema === 'oscuro' ? 'oscuro' : 'claro';
   aplicarTema();
@@ -1297,6 +1374,9 @@ async function iniciar() {
   void cargarTasas();
   void enviar({ tipo: 'marcar-vistas' });
   await cargarCapturas();
+  // Después de cargar las tiendas en "Vincular a", para que la opción guardada siga seleccionada.
+  await restaurarBorrador('enlace', $('#form-enlace'));
+  await restaurarBorrador('guardar', $('#form-guardar'));
   if (estado.capturas.length > 0) cambiarPestana('capturar');
   else moverIndicador();
 }

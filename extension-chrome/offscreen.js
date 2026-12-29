@@ -24,7 +24,8 @@ chrome.runtime.onMessage.addListener((mensaje, _remitente, responder) => {
         anclajes: Array.isArray(mensaje.anclajes) ? mensaje.anclajes : [],
         moneda: mensaje.moneda ?? null,
         referencia: Number.isInteger(mensaje.referencia) && mensaje.referencia >= 0 ? mensaje.referencia : null,
-        ia: null,
+        // La IA solo se usa si el service worker la envía: la persona la activó y pidió esta lectura.
+        ia: typeof mensaje.ia?.clave === 'string' ? { clave: mensaje.ia.clave } : null,
       });
       responder(lectura);
     } catch {

@@ -229,7 +229,7 @@ test('las claves de almacenamiento y los ajustes son los de la versión anterior
   assert.equal(A.CLAVES.PRODUCTOS, 'productos');
   assert.equal(A.CLAVES.TASAS, 'tasas');
   assert.equal(A.CLAVES.CANALES, 'canales');
-  assert.deepEqual(Object.keys(A.AJUSTES_DEFECTO).sort(), ['avisoCualquierCambio', 'escalarJs', 'intervaloMin', 'leerPaginasVistas', 'monedaDestino', 'rearme', 'sugerir', 'umbralCaida']);
+  assert.deepEqual(Object.keys(A.AJUSTES_DEFECTO).sort(), ['avisoCualquierCambio', 'escalarJs', 'idioma', 'intervaloMin', 'leerPaginasVistas', 'monedaDestino', 'rearme', 'sugerir', 'umbralCaida']);
 });
 
 // ---------- datos/exportar.js ----------
@@ -1325,8 +1325,9 @@ test('el manifest usa la interfaz nueva y el service worker inyecta el selector 
   assert.equal(manifest.options_ui.page, 'interfaz/ajustes.html');
   const sw = leer('background/service-worker.js');
   const inyecciones = [...sw.matchAll(/files:\s*\['([^']+)'\]/g)].map((m) => m[1]);
-  assert.ok(inyecciones.length >= 2, 'se esperaban la captura y el menú contextual');
-  assert.ok(inyecciones.includes(CONTENT_SCRIPT), 'la captura y el menú deben inyectar el selector nuevo');
+  assert.equal(inyecciones.length, 1, 'el selector se inyecta en un solo sitio: inyectarSelector');
+  assert.ok(inyecciones.includes(CONTENT_SCRIPT), 'el selector inyectado debe ser el nuevo');
+  assert.ok((sw.match(/inyectarSelector\(/g) ?? []).length >= 3, 'la captura y el menú contextual llaman a inyectarSelector');
   assert.equal(inyecciones.includes('content.js'), false, 'content.js es la versión anterior del selector');
 });
 
@@ -1356,4 +1357,177 @@ test('las claves de almacenamiento que leen las páginas las escribe el service 
   for (const archivo of SCRIPTS_INTERFAZ) {
     assert.match(leer(archivo), /storage\.local\.get\(\{\s*tema:/, `${archivo} lee el tema`);
   }
+});
+
+// ---------- Idioma de la interfaz (interfaz/textos.js y ajustes "idioma") ----------
+
+const TEXTOS = await modulo('interfaz/textos.js');
+
+// Entorno falso de chrome y fetch para leer _locales desde disco. Devuelve la función que restaura los originales.
+function entornoIdioma(idiomaNavegador, archivosExtra = {}) {
+  const anteriores = { chrome: globalThis.chrome, fetch: globalThis.fetch };
+  globalThis.chrome = {
+    i18n: { getUILanguage: () => idiomaNavegador },
+    runtime: { getURL: (relativa) => `chrome-extension://prueba/${relativa}` },
+  };
+  globalThis.fetch = async (url) => {
+    const relativa = url.replace('chrome-extension://prueba/', '');
+    if (relativa in archivosExtra) return { ok: true, json: async () => archivosExtra[relativa] };
+    const archivo = ruta(relativa);
+    return { ok: existsSync(archivo), json: async () => JSON.parse(readFileSync(archivo, 'utf8')) };
+  };
+  return () => {
+    globalThis.chrome = anteriores.chrome;
+    globalThis.fetch = anteriores.fetch;
+  };
+}
+
+test('idioma: ajustes solo acepta "auto" o un idioma con textos, y las carpetas de _locales coinciden', () => {
+  assert.equal(A.sanearAjustes({ idioma: 'fr' }).idioma, 'fr');
+  assert.equal(A.sanearAjustes({ idioma: 'xx' }).idioma, 'auto');
+  assert.equal(A.AJUSTES_DEFECTO.idioma, 'auto');
+  assert.deepEqual([...A.PREFERENCIAS_IDIOMA], ['auto', ...TEXTOS.IDIOMAS]);
+  assert.deepEqual([...TEXTOS.IDIOMAS].sort(), readdirSync(ruta('_locales')).sort());
+});
+
+test('idioma: "auto" sigue al navegador y, si no hay textos para él, usa el español', async () => {
+  const restaurar = entornoIdioma('fr-FR');
+  try {
+    assert.equal(TEXTOS.idiomaEfectivo('auto'), 'fr');
+    assert.equal(TEXTOS.idiomaEfectivo('en'), 'en');
+    assert.equal(TEXTOS.idiomaDeNavegador(), 'fr');
+  } finally {
+    restaurar();
+  }
+  const restaurarOtro = entornoIdioma('de-DE');
+  try {
+    assert.equal(TEXTOS.idiomaEfectivo('auto'), 'es');
+  } finally {
+    restaurarOtro();
+  }
+});
+
+test('idioma: textos del idioma elegido, con respaldo en español por clave y sustitución de variables', async () => {
+  const restaurar = entornoIdioma('es-ES', {
+    '_locales/en/messages.json': { aj_idioma_auto: { message: 'Same as browser' } },
+  });
+  try {
+    const { idioma, mensajes } = await TEXTOS.cargarMensajes('en');
+    assert.equal(idioma, 'en');
+    assert.equal(mensajes.aj_idioma_auto, 'Same as browser');
+    assert.equal(mensajes.menuSeguir, 'Seguir precio / elemento', 'una clave que falta en inglés sale en español');
+    const t = TEXTOS.crearT({ saludo: 'Hola {nombre}' });
+    assert.equal(t('saludo', { nombre: 'Ana' }), 'Hola Ana');
+    assert.equal(t('no_existe'), 'no_existe');
+  } finally {
+    restaurar();
+  }
+});
+
+// ---------- IA opcional: configuración, petición y respeto de la clave ----------
+
+const CLAVE_PRUEBA = 'sk-ant-api03-clave-de-prueba-123';
+
+test('IA: apagada y sin clave por defecto; guarda la clave y la borra con cadena vacía', async () => {
+  const area = areaFalsa();
+  assert.deepEqual(await A.leerIa(area), { activa: false, clave: '' });
+  const guardada = await A.guardarIa({ clave: CLAVE_PRUEBA, activa: true }, area);
+  assert.deepEqual(guardada, { ok: true, configuracion: { activa: true, tieneClave: true } });
+  assert.deepEqual(await A.leerIa(area), { activa: true, clave: CLAVE_PRUEBA });
+  await A.guardarIa({ clave: '' }, area);
+  assert.deepEqual(await A.leerIa(area), { activa: true, clave: '' });
+});
+
+test('IA: rechaza claves con formato inválido y no toca la clave guardada', async () => {
+  const area = areaFalsa();
+  await A.guardarIa({ clave: CLAVE_PRUEBA }, area);
+  for (const mala of ['corta', 'con espacios en medio de la clave larga', 'x'.repeat(201)]) {
+    const r = await A.guardarIa({ clave: mala }, area);
+    assert.equal(r.ok, false);
+    assert.equal((await A.leerIa(area)).clave, CLAVE_PRUEBA);
+  }
+});
+
+test('IA: la clave vive en su propia entrada, fuera de los ajustes y del respaldo', async () => {
+  const area = areaFalsa();
+  await A.guardarIa({ clave: CLAVE_PRUEBA, activa: true }, area);
+  assert.equal(A.CLAVE_IA, 'iaConfig');
+  assert.equal(JSON.stringify(area.datos.ajustes ?? {}).includes(CLAVE_PRUEBA), false);
+  const respaldo = JSON.stringify(X.crearRespaldo([{ id: 'p1', nombre: 'Producto', moneda: 'MXN', tiendas: [] }]));
+  assert.equal(respaldo.includes(CLAVE_PRUEBA), false);
+  assert.equal(respaldo.includes(A.CLAVE_IA), false);
+});
+
+// Documento mínimo con un texto de precio, suficiente para recolectarFragmentos.
+function documentoConPrecio(texto) {
+  const hijo = { nodeType: 3, textContent: texto, parentElement: null };
+  const elemento = { nodeType: 1, tagName: 'SPAN', childNodes: [hijo], parentElement: null, getAttribute: () => null, ownerDocument: null };
+  hijo.parentElement = elemento;
+  return { querySelectorAll: (selector) => (selector === 'body *' ? [elemento] : []) };
+}
+
+test('consultarIa: envía la clave en la cabecera y usa solo el índice de la respuesta', async () => {
+  const llamadas = [];
+  const fetchImpl = async (url, init) => {
+    llamadas.push({ url, init });
+    return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: '{"indice": 0}' }] }) };
+  };
+  const r = await IA.consultarIa({ clave: CLAVE_PRUEBA, documento: documentoConPrecio('$99'), fetchImpl });
+  assert.equal(r.ok, true);
+  assert.equal(r.precio.minor, 9900);
+  assert.equal(llamadas.length, 1);
+  assert.equal(llamadas[0].init.headers['x-api-key'], CLAVE_PRUEBA);
+});
+
+test('consultarIa: sin clave válida o sin textos con precio no llama a la red', async () => {
+  let llamado = false;
+  const fetchImpl = async () => {
+    llamado = true;
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const sinClave = await IA.consultarIa({ clave: 'corta', documento: documentoConPrecio('$99'), fetchImpl });
+  assert.equal(sinClave.ok, false);
+  assert.match(sinClave.motivo, /clave/);
+  const sinPrecio = await IA.consultarIa({ clave: CLAVE_PRUEBA, documento: documentoConPrecio('Hola'), fetchImpl });
+  assert.equal(sinPrecio.ok, false);
+  assert.match(sinPrecio.motivo, /no hay textos/);
+  assert.equal(llamado, false);
+});
+
+test('consultarIa: errores de la API y de la red se devuelven como motivo, sin lanzar', async () => {
+  const documento = documentoConPrecio('$99');
+  const http = await IA.consultarIa({ clave: CLAVE_PRUEBA, documento, fetchImpl: async () => ({ ok: false, status: 401 }) });
+  assert.equal(http.ok, false);
+  assert.match(http.motivo, /401/);
+  const red = await IA.consultarIa({ clave: CLAVE_PRUEBA, documento, fetchImpl: async () => { throw new TypeError('sin red'); } });
+  assert.equal(red.ok, false);
+  assert.match(red.motivo, /no se pudo conectar/);
+});
+
+test('revisarProducto: la IA se pide solo cuando la lectura la solicita', async () => {
+  const lista = [{ id: 'p1', nombre: 'C', moneda: 'MXN', tiendas: [tiendaNueva({ estado: 'pendiente' })] }];
+  const opcionesRecibidas = [];
+  const extra = {
+    leerHtml: async (_html, _tienda, _moneda, opciones) => {
+      opcionesRecibidas.push(opciones);
+      return { ok: false, motivo: 'sin precio' };
+    },
+  };
+  await REVISION.revisarProducto('p1', { tiendaId: 't1', usarIa: true }, depsFalsos(lista, extra).deps);
+  await REVISION.revisarProducto('p1', { tiendaId: 't1' }, depsFalsos(lista, extra).deps);
+  assert.equal(opcionesRecibidas[0].usarIa, true);
+  assert.equal(opcionesRecibidas[1].usarIa, false);
+});
+
+test('ia: el mensaje de estado nunca devuelve la clave y el de guardar responde sin ella', async () => {
+  const guardar = await enviar({ tipo: 'ia-guardar', cambios: { clave: CLAVE_PRUEBA, activa: true } });
+  assert.deepEqual(guardar, { ok: true, activa: true, tieneClave: true });
+  const estado = await enviar({ tipo: 'ia' });
+  assert.equal(estado.ok, true);
+  assert.equal(estado.activa, true);
+  assert.equal(estado.tieneClave, true);
+  assert.equal(JSON.stringify(estado).includes(CLAVE_PRUEBA), false);
+  const mala = await enviar({ tipo: 'ia-guardar', cambios: { clave: 'corta' } });
+  assert.equal(mala.ok, false);
+  await enviar({ tipo: 'ia-guardar', cambios: { clave: '', activa: false } });
 });

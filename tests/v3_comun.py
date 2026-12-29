@@ -90,6 +90,17 @@ class Servidor(BaseHTTPRequestHandler):
             cuerpo = (b"<!doctype html><html><head><title>Tienda</title><style>.viejo{text-decoration:line-through}"
                       b"</style></head><body><span class=\"precio-viejo viejo\">$800.00</span> "
                       b"<span class=\"precio-actual\">$1,000.00</span></body></html>")
+        elif ruta == "/css":
+            # Sin datos estructurados: el precio solo se puede elegir con el selector visual.
+            cuerpo = (b"<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Tienda</title></head>"
+                      b"<body><h1>Audifonos XM5</h1><div class=\"ficha\"><span class=\"importe\">$1,299.00</span></div>"
+                      b"</body></html>")
+        elif ruta == "/css-js":
+            # Igual, pero el precio lo pinta JavaScript un segundo después de cargar.
+            cuerpo = (b"<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Tienda</title></head>"
+                      b"<body><h1>Audifonos XM5</h1><div class=\"ficha\"><span class=\"importe\"></span></div>"
+                      b"<script>setTimeout(function(){document.querySelector('.importe').textContent='$1,299.00';},1000);"
+                      b"</script></body></html>")
         elif ruta == "/img.jpg":
             cuerpo, tipo = imagen_png(96, 96), "image/png"
         else:

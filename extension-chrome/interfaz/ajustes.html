@@ -27,7 +27,37 @@
           <button type="button" data-tema-opcion="oscuro" data-i18n="aj_tema_oscuro">Oscuro</button>
         </div>
       </div>
-      <p class="nota-pequena" data-i18n="aj_idioma_nota">El idioma sigue al de tu navegador.</p>
+      <div class="fila-ajuste">
+        <label class="etiqueta-ajuste" for="aj-idioma" data-i18n="idioma_label">Idioma</label>
+        <select id="aj-idioma" name="idioma">
+          <option value="auto" data-i18n="aj_idioma_auto">Igual que el navegador</option>
+          <option value="es">Español</option>
+          <option value="en">English</option>
+          <option value="pt">Português</option>
+          <option value="fr">Français</option>
+        </select>
+      </div>
+      <p class="nota-pequena" data-i18n="aj_idioma_nota">Automático usa el idioma de tu navegador. Al cambiarlo, la página se recarga.</p>
+    </section>
+
+    <!-- ================= IA OPCIONAL ================= -->
+    <section class="seccion" aria-labelledby="titulo-ia">
+      <h2 id="titulo-ia" data-i18n="ia_titulo">Inteligencia artificial (opcional)</h2>
+      <label class="fila-ajuste">
+        <span class="etiqueta-ajuste" data-i18n="ia_activa">Usarla cuando no encuentro el precio por otros medios</span>
+        <input type="checkbox" id="ia-activa">
+      </label>
+      <p class="nota-pequena" data-i18n="ia_nota">Solo se usa en lecturas que pides tú (agregar, revisar ahora, leer la pestaña). Envía a Anthropic hasta 12 textos cortos de la página que llevan un monto, con tu propia clave. Sin clave no se envía nada.</p>
+      <div class="fila-ajuste">
+        <label class="etiqueta-ajuste" for="ia-clave" data-i18n="ia_clave">Clave de la API de Anthropic</label>
+        <input type="password" id="ia-clave" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+      </div>
+      <div class="acciones-ajuste">
+        <button type="button" id="ia-guardar" data-i18n="ia_guardar">Guardar clave</button>
+        <button type="button" id="ia-borrar" class="peligro" data-i18n="ia_borrar">Borrar clave</button>
+      </div>
+      <p class="nota-pequena" id="ia-estado" aria-live="polite"></p>
+      <p class="nota-pequena" data-i18n="ia_privacidad">La clave se guarda solo en este equipo y no entra en las copias de respaldo.</p>
     </section>
 
     <!-- ================= REVISIÓN Y ALERTAS ================= -->

@@ -15,13 +15,14 @@ import { revisarProducto, revisarVencidos, objetivoAMinor, asignarMontos, normal
 import { urlMasBarata, enviarAlerta, contarOfertas, sanearCanales, probarCanal } from './alertas.js';
 import {
   LIMITES, INTERVALO, leerProductos, guardarProductos, leerAjustes, guardarAjustes,
-  leerTasas, guardarTasas, tasasVigentes, leerCanales, guardarCanales, BASE_TASAS,
+  leerTasas, guardarTasas, tasasVigentes, leerCanales, guardarCanales, BASE_TASAS, leerIa, guardarIa,
 } from '../datos/almacen.js';
 import { MS_MINUTO, estadisticas } from '../datos/historial.js';
 import { csvTienda, sanearListaProductos } from '../datos/exportar.js';
 import { sanearAnclajes } from '../extraccion/selector.js';
 import { DECIMALES_POR_MONEDA } from '../extraccion/moneda.js';
 import { sanearEntrada, productoDeEntrada } from '../extraccion/estructurados.js';
+import { cargarMensajes } from '../interfaz/textos.js';
 
 // ---------- Constantes ----------
 
@@ -288,9 +289,20 @@ function referenciaDeTienda(tienda) {
   return Number.isInteger(minor) && minor >= 0 ? minor : null;
 }
 
+const resumenIa = (configuracion) => ({ activa: configuracion.activa, tieneClave: configuracion.clave !== '' });
+
+// IA para una lectura: solo si la persona la activó, dio su clave y esta lectura la pidió (usarIa). Null en otro caso.
+async function iaParaLectura(usarIa) {
+  if (!usarIa) return null;
+  const configuracion = await leerIa();
+  if (!configuracion.activa || !configuracion.clave) return null;
+  return { clave: configuracion.clave };
+}
+
 // Lectura de un HTML con la cascada de extraccion/cascada.js, dentro del documento offscreen.
-// El documento se cierra al terminar cada lectura. conSombra indica que el HTML viene de una pestaña viva.
-async function leerHtml(html, tienda, moneda, conSombra = false) {
+// El documento se cierra al terminar cada lectura. opciones.conSombra: el HTML viene de una pestaña viva.
+// opciones.usarIa: la persona pidió esta lectura, así que la IA puede usarse como último recurso.
+async function leerHtml(html, tienda, moneda, opciones = {}) {
   await asegurarOffscreen();
   try {
     const respuesta = await chrome.runtime.sendMessage({
@@ -299,7 +311,8 @@ async function leerHtml(html, tienda, moneda, conSombra = false) {
       anclajes: tienda.anclajes,
       moneda,
       referencia: referenciaDeTienda(tienda),
-      conSombra,
+      conSombra: opciones.conSombra === true,
+      ia: await iaParaLectura(opciones.usarIa === true),
     });
     return respuesta ?? { ok: false, motivo: 'El lector no respondió.' };
   } finally {
@@ -350,26 +363,33 @@ function esperarCarga(tabId, limiteMs = 20000) {
 
 // Lectura de una pestaña que ya está abierta, con la sesión del propio navegador. La página se copia en su
 // estado actual (incluido lo que pintó JavaScript) y la cascada la lee en el documento offscreen.
-async function leerEnPestana(tabId, tienda, moneda) {
+async function leerEnPestana(tabId, tienda, moneda, opciones = {}) {
   const [inyeccion] = await chrome.scripting.executeScript({ target: { tabId }, func: serializarPagina });
   const html = inyeccion?.result;
   if (typeof html !== 'string') return { ok: false, motivo: 'La página no devolvió su contenido.' };
-  return leerHtml(html.slice(0, MAX_HTML), tienda, moneda, true);
+  return leerHtml(html.slice(0, MAX_HTML), tienda, moneda, { conSombra: true, usarIa: opciones.usarIa === true });
 }
 
+// Pestañas de las ventanas de lectura abiertas por la extensión. Su propia página no debe disparar una lectura de
+// vista: esa lectura se encolaba, se ejecutaba después de cerrar la ventana y dejaba la tienda en error.
+const pestanasDeLectura = new Set();
+
 // Solo se usa si el HTML no trae un precio validado: la página puede pintarlo con JavaScript.
-async function leerEnVentana(tienda, moneda) {
+async function leerEnVentana(tienda, moneda, opciones = {}) {
   let ventana = null;
+  let tabId = null;
   try {
     ventana = await chrome.windows.create({ url: tienda.url, state: 'minimized', focused: false, type: 'normal' });
-    const tabId = ventana.tabs?.[0]?.id;
-    if (tabId === undefined) return { ok: false, motivo: 'No se pudo abrir la página.' };
+    tabId = ventana.tabs?.[0]?.id ?? null;
+    if (tabId === null) return { ok: false, motivo: 'No se pudo abrir la página.' };
+    pestanasDeLectura.add(tabId);
     await esperarCarga(tabId);
     await pausa(2000);
-    return await leerEnPestana(tabId, tienda, moneda);
+    return await leerEnPestana(tabId, tienda, moneda, opciones);
   } catch {
     return { ok: false, motivo: 'No se pudo leer la página en el navegador.' };
   } finally {
+    if (tabId !== null) pestanasDeLectura.delete(tabId);
     if (ventana?.id !== undefined) chrome.windows.remove(ventana.id).catch(() => {});
   }
 }
@@ -391,8 +411,10 @@ const dependenciasRevision = {
   aleatorio: Math.random,
 };
 
+// Solo lo piden las personas (agregar, vincular, revisar ahora): por eso aquí la IA puede usarse. Las revisiones
+// automáticas llaman a revisarProducto sin usarIa.
 function revisarEnCola(id, opciones = {}) {
-  return encolar(() => revisarProducto(id, opciones, dependenciasRevision));
+  return encolar(() => revisarProducto(id, { ...opciones, usarIa: true }, dependenciasRevision));
 }
 
 // Pestaña activa del usuario: se lee solo cuando él pulsa "Leer pestaña abierta".
@@ -408,7 +430,7 @@ async function leerPestanaActiva(id) {
     return destino.origin === url.origin && destino.pathname === url.pathname;
   });
   if (!tienda) return { ok: false, motivo: 'Esta pestaña no es la página exacta de una tienda de este producto.' };
-  return revisarProducto(id, { tiendaId: tienda.id, tabId: pestana.id }, dependenciasRevision);
+  return revisarProducto(id, { tiendaId: tienda.id, tabId: pestana.id, usarIa: true }, dependenciasRevision);
 }
 
 // Al abrir la página exacta de una tienda seguida, se lee sola (como mucho una vez cada 30 min),
@@ -789,14 +811,26 @@ async function manejarMensaje(mensaje, remitente) {
     case 'tasas':
       return obtenerTasas();
     case 'pagina-vista':
+      if (pestanasDeLectura.has(remitente?.tab?.id)) return { ok: true, leida: false, motivo: 'ventana de lectura' };
       return encolar(() => leerPaginaVista(remitente?.tab?.url, remitente?.tab?.id));
     case 'objetivo':
       return fijarObjetivo(mensaje.id, mensaje.valor);
     case 'eliminar':
       return eliminarProducto(mensaje.id);
     case 'ajustes': {
-      const ajustes = await guardarAjustes(mensaje.cambios ?? {});
+      const cambios = mensaje.cambios ?? {};
+      const ajustes = await guardarAjustes(cambios);
+      if ('idioma' in cambios) await crearMenuContextual();
       return { ok: true, ajustes };
+    }
+    case 'idioma':
+      return { ok: true, preferencia: (await leerAjustes()).idioma };
+    // La clave nunca sale del service worker: la página solo recibe si la IA está activa y si hay una clave guardada.
+    case 'ia':
+      return { ok: true, ...resumenIa(await leerIa()) };
+    case 'ia-guardar': {
+      const resultado = await guardarIa(mensaje.cambios ?? {});
+      return resultado.ok ? { ok: true, ...resultado.configuracion } : resultado;
     }
     case 'detectado':
       return registrarDeteccion(mensaje);
@@ -858,17 +892,35 @@ async function iniciarCaptura() {
   const [pestana] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!pestana?.id) return { ok: false, motivo: 'No hay una pestaña activa.' };
   if (pestana.url && !esHttps(pestana.url)) return { ok: false, motivo: 'Solo se pueden elegir precios en páginas https.' };
-  await chrome.scripting.executeScript({ target: { tabId: pestana.id }, files: ['interfaz/punto-y-clic.js'] });
+  await inyectarSelector(pestana.id);
   return { ok: true };
+}
+
+// Textos del idioma elegido en ajustes, para lo que la extensión muestra fuera de sus páginas.
+async function textosActivos() {
+  const ajustes = await leerAjustes();
+  return cargarMensajes(ajustes.idioma);
+}
+
+// El selector de precios es un script clásico: recibe sus textos antes de cargarse.
+async function inyectarSelector(tabId) {
+  const { mensajes } = await textosActivos();
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (textos) => { window.__psTextos = textos; },
+    args: [mensajes],
+  });
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['interfaz/punto-y-clic.js'] });
 }
 
 // ---------- Listeners (síncronos, en el nivel superior) ----------
 
 async function crearMenuContextual() {
+  const { mensajes } = await textosActivos().catch(() => ({ mensajes: {} }));
   await new Promise((resolver) => chrome.contextMenus.removeAll(resolver));
   chrome.contextMenus.create({
     id: 'seguir-precio',
-    title: chrome.i18n.getMessage('menuSeguir') || 'Seguir precio / elemento',
+    title: mensajes.menuSeguir || 'Seguir precio / elemento',
     contexts: ['page'],
   });
 }
@@ -887,7 +939,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.contextMenus.onClicked.addListener(async (info, pestana) => {
   if (info.menuItemId !== 'seguir-precio' || pestana?.id === undefined) return;
   if (!esHttps(pestana.url ?? '')) return;
-  await chrome.scripting.executeScript({ target: { tabId: pestana.id }, files: ['interfaz/punto-y-clic.js'] }).catch(() => {});
+  await inyectarSelector(pestana.id).catch(() => {});
 });
 
 chrome.alarms.get(NOMBRE_ALARMA).then((alarma) => {

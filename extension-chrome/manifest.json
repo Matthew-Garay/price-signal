@@ -16,7 +16,8 @@
     "offscreen"
   ],
   "host_permissions": [
-    "https://open.er-api.com/*"
+    "https://open.er-api.com/*",
+    "https://api.anthropic.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"

@@ -3,20 +3,22 @@
 // Es un módulo ES. Valida aquí lo que se puede validar antes de enviar, con las mismas reglas que usa el service
 // worker (background/alertas.js), y guarda a través de mensajes. Las copias de seguridad y el CSV se generan con
 // datos/exportar.js, el mismo código que probamos en Node.
-// Textos: chrome.i18n. Ningún dato de tiendas se escribe con innerHTML.
+// Textos: el idioma elegido en esta misma página (interfaz/textos.js). Ningún dato de tiendas se escribe con innerHTML.
 
 import { CANALES, sanearCanales, validarConfiguracion } from '../background/alertas.js';
 import { BOM_UTF8, MAX_BYTES_RESPALDO, crearRespaldo, csvHistorial, fechaParaArchivo, validarRespaldo } from '../datos/exportar.js';
 import { MONEDAS_DESTINO } from '../extraccion/moneda-cambio.js';
+import { cargarMensajes, crearT } from './textos.js';
 
 const $ = (selector, raiz = document) => raiz.querySelector(selector);
 const $$ = (selector, raiz = document) => [...raiz.querySelectorAll(selector)];
 
-// Texto de chrome.i18n con sustitución de {nombre}. Si falta la clave, se muestra la clave.
+// Estado de textos: se llena al arrancar (cargarIdioma). Hasta entonces T devuelve la clave.
+const estadoTextos = { t: null, idioma: 'es' };
+
+// Texto en el idioma elegido, con sustitución de {nombre}. Si falta la clave, se muestra la clave.
 function T(clave, variables = {}) {
-  let texto = chrome.i18n.getMessage(clave) || clave;
-  for (const [nombre, valor] of Object.entries(variables)) texto = texto.replaceAll(`{${nombre}}`, String(valor));
-  return texto;
+  return estadoTextos.t ? estadoTextos.t(clave, variables) : clave;
 }
 
 // Nombres de canal para los textos de aviso. Las marcas no se traducen.
@@ -69,8 +71,19 @@ function descargar(nombre, contenido, tipo) {
 
 // ---------- Textos y tema ----------
 
+// Textos en el idioma que eligió la persona en ajustes. Si no se pueden leer, quedan las claves.
+async function cargarIdioma() {
+  const respuesta = await enviar({ tipo: 'idioma' });
+  const preferencia = respuesta?.ok ? respuesta.preferencia : 'auto';
+  const cargados = await cargarMensajes(preferencia).catch(() => null);
+  if (!cargados) return preferencia;
+  estadoTextos.idioma = cargados.idioma;
+  estadoTextos.t = crearT(cargados.mensajes);
+  return preferencia;
+}
+
 function aplicarTextos() {
-  document.documentElement.lang = (chrome.i18n.getUILanguage() || 'es').split('-')[0];
+  document.documentElement.lang = estadoTextos.idioma;
   document.title = `${T('tab_ajustes')} · ${T('marca')}`;
   for (const nodo of $$('[data-i18n]')) nodo.textContent = T(nodo.dataset.i18n);
   for (const nodo of $$('[data-i18n-ph]')) nodo.placeholder = T(nodo.dataset.i18nPh);
@@ -263,12 +276,56 @@ function conectarEventos() {
   });
 }
 
+// Estado de la IA: solo se muestra si está activa y si hay clave guardada. La clave nunca vuelve a la página.
+function pintarIa(configuracion) {
+  $('#ia-activa').checked = configuracion.activa === true;
+  $('#ia-estado').textContent = configuracion.tieneClave ? T('ia_con_clave') : T('ia_sin_clave');
+}
+
+async function cambiarIa(cambios, textoOk) {
+  const respuesta = await enviar({ tipo: 'ia-guardar', cambios });
+  if (!respuesta.ok) {
+    aviso(T('ia_formato'), 'error');
+    return false;
+  }
+  pintarIa(respuesta);
+  if (textoOk) aviso(textoOk);
+  return true;
+}
+
+function conectarIa() {
+  $('#ia-activa').addEventListener('change', (evento) => {
+    void cambiarIa({ activa: evento.target.checked });
+  });
+  $('#ia-guardar').addEventListener('click', async () => {
+    const campo = $('#ia-clave');
+    const clave = campo.value.trim();
+    if (!clave) {
+      aviso(T('ia_formato'), 'error');
+      return;
+    }
+    if (await cambiarIa({ clave }, T('ia_guardado'))) campo.value = '';
+  });
+  $('#ia-borrar').addEventListener('click', async () => {
+    $('#ia-clave').value = '';
+    await cambiarIa({ clave: '' }, T('ia_borrado'));
+  });
+}
+
 async function iniciar() {
+  const preferenciaIdioma = await cargarIdioma();
   const { tema } = await chrome.storage.local.get({ tema: 'claro' });
   aplicarTema(tema === 'oscuro' ? 'oscuro' : 'claro');
   aplicarTextos();
   llenarMonedas();
   conectarEventos();
+  $('#aj-idioma').value = preferenciaIdioma;
+  // El idioma se aplica al cargar la página, así que al cambiarlo se guarda y la página se recarga.
+  $('#aj-idioma').addEventListener('change', async (evento) => {
+    const respuesta = await enviar({ tipo: 'ajustes', cambios: { idioma: evento.target.value } });
+    if (respuesta.ok) location.reload();
+    else aviso(respuesta.motivo, 'error');
+  });
   $('#version').textContent = T('version_texto', { v: chrome.runtime.getManifest().version });
 
   const ajustes = await enviar({ tipo: 'ajustes', cambios: {} });
@@ -278,6 +335,11 @@ async function iniciar() {
   const canales = await enviar({ tipo: 'canales' });
   if (canales.ok) pintarCanales(canales.canales);
   else aviso(canales.motivo, 'error');
+
+  conectarIa();
+  const ia = await enviar({ tipo: 'ia' });
+  if (ia.ok) pintarIa(ia);
+  else aviso(ia.motivo, 'error');
 }
 
 void iniciar();

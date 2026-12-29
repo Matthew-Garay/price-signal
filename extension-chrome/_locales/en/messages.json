@@ -536,8 +536,11 @@
   "version_texto": {
     "message": "Price Signal {v}"
   },
+  "aj_idioma_auto": {
+    "message": "Same as browser"
+  },
   "aj_idioma_nota": {
-    "message": "The language follows your browser."
+    "message": "Automatic uses your browser's language. Changing it reloads this page."
   },
   "aj_umbral_rango": {
     "message": "The drop alert ranges from 1 to 90 %."
@@ -637,5 +640,41 @@
   },
   "pc_limite": {
     "message": "You can mark up to {max} prices."
+  },
+  "ia_titulo": {
+    "message": "Artificial intelligence (optional)"
+  },
+  "ia_activa": {
+    "message": "Use it when I can’t find the price another way"
+  },
+  "ia_nota": {
+    "message": "It only runs on reads you request (adding, checking now, reading the tab). It sends up to 12 short page texts that include an amount to Anthropic, using your own key. Without a key, nothing is sent."
+  },
+  "ia_clave": {
+    "message": "Anthropic API key"
+  },
+  "ia_guardar": {
+    "message": "Save key"
+  },
+  "ia_borrar": {
+    "message": "Delete key"
+  },
+  "ia_con_clave": {
+    "message": "Key saved. AI is used only when it is turned on."
+  },
+  "ia_sin_clave": {
+    "message": "No key saved."
+  },
+  "ia_guardado": {
+    "message": "Key saved."
+  },
+  "ia_borrado": {
+    "message": "Key deleted."
+  },
+  "ia_formato": {
+    "message": "The key does not look like an API key."
+  },
+  "ia_privacidad": {
+    "message": "The key is stored only on this device and is not included in backups."
   }
 }
