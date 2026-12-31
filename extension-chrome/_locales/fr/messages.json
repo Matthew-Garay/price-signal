@@ -222,7 +222,7 @@
     "message": "Alerte de baisse (%)"
   },
   "aj_escalar": {
-    "message": "Lire les pages avec JavaScript dans une fenêtre réduite (Sticky Window)"
+    "message": "Si la lecture directe échoue, ouvrir brièvement la page dans une fenêtre réduite"
   },
   "aj_sugerir": {
     "message": "Suggérer les produits suivis lors de la visite d’autres boutiques"
@@ -641,42 +641,6 @@
   "pc_limite": {
     "message": "Vous pouvez marquer jusqu'à {max} prix."
   },
-  "ia_titulo": {
-    "message": "Intelligence artificielle (facultatif)"
-  },
-  "ia_activa": {
-    "message": "L’utiliser quand je ne trouve pas le prix autrement"
-  },
-  "ia_nota": {
-    "message": "Elle n’est utilisée que pour les lectures que vous demandez (ajout, vérification maintenant, lecture de l’onglet). Elle envoie à Anthropic jusqu’à 12 courts textes de la page contenant un montant, avec votre propre clé. Sans clé, rien n’est envoyé."
-  },
-  "ia_clave": {
-    "message": "Clé de l’API Anthropic"
-  },
-  "ia_guardar": {
-    "message": "Enregistrer la clé"
-  },
-  "ia_borrar": {
-    "message": "Supprimer la clé"
-  },
-  "ia_con_clave": {
-    "message": "Clé enregistrée. L’IA n’est utilisée que si elle est activée."
-  },
-  "ia_sin_clave": {
-    "message": "Aucune clé enregistrée."
-  },
-  "ia_guardado": {
-    "message": "Clé enregistrée."
-  },
-  "ia_borrado": {
-    "message": "Clé supprimée."
-  },
-  "ia_formato": {
-    "message": "La clé ne ressemble pas à une clé d’API."
-  },
-  "ia_privacidad": {
-    "message": "La clé est stockée uniquement sur cet appareil et n’est pas incluse dans les sauvegardes."
-  },
   "tab_metricas": {
     "message": "Métriques"
   },
@@ -775,5 +739,233 @@
   },
   "pc_error_envio": {
     "message": "Impossible de se connecter à Price Signal."
+  },
+  "frase_sin_precio": {
+    "message": "aucun prix trouvé sur la page"
+  },
+  "frase_sin_precio_2": {
+    "message": "Aucun prix trouvé."
+  },
+  "frase_captcha": {
+    "message": "la page a demandé une vérification (CAPTCHA ou défi)"
+  },
+  "frase_html": {
+    "message": "Impossible de lire le HTML de la page."
+  },
+  "frase_no_visible": {
+    "message": "Le prix n’apparaît pas dans le texte visible de la page ; il n’est pas enregistré."
+  },
+  "frase_otra_moneda": {
+    "message": "Cette boutique facture en {moneda}, pas en {esperada}."
+  },
+  "frase_palabras": {
+    "message": "Le nom de la page ne correspond pas aux mots-clés du produit."
+  },
+  "frase_cambio_grande": {
+    "message": "Changement très important : il sera confirmé à la prochaine vérification."
+  },
+  "frase_falta_permiso": {
+    "message": "Il manque l’autorisation de lire {sitio}."
+  },
+  "frase_pestana_cerrada": {
+    "message": "Impossible de lire l’onglet : il a été fermé ou a changé de page."
+  },
+  "frase_solo_abierta": {
+    "message": "Cette boutique n’est pas vérifiée en arrière-plan. Le prix se met à jour quand vous ouvrez la page du produit."
+  },
+  "frase_robots_ilegible": {
+    "message": "Impossible de lire le robots.txt de la boutique. Nouvel essai à la prochaine vérification."
+  },
+  "frase_robots": {
+    "message": "Le fichier robots.txt ne permet pas de lire cette page."
+  },
+  "frase_sesion": {
+    "message": "La boutique a demandé une connexion ou une vérification ; sans cela, elle n’affiche pas le prix."
+  },
+  "frase_inesperado": {
+    "message": "Erreur inattendue lors de la lecture de la page : {causa}"
+  },
+  "frase_desafio": {
+    "message": "La boutique a demandé une vérification (défi)."
+  },
+  "frase_no_reintenta": {
+    "message": "La boutique a répondu {codigo} ; pas de nouvel essai."
+  },
+  "frase_no_dejo": {
+    "message": "La boutique a répondu {codigo} et n’a pas permis de lire le prix."
+  },
+  "frase_codigo": {
+    "message": "La page a répondu {codigo}."
+  },
+  "frase_sin_conexion": {
+    "message": "Impossible de se connecter à la boutique."
+  },
+  "frase_lector": {
+    "message": "Le lecteur n’a pas répondu."
+  },
+  "frase_sin_contenido": {
+    "message": "La page n’a pas renvoyé son contenu."
+  },
+  "frase_no_abre": {
+    "message": "Impossible d’ouvrir la page."
+  },
+  "frase_no_lee": {
+    "message": "Impossible de lire la page dans le navigateur."
+  },
+  "frase_no_web": {
+    "message": "L’onglet actif n’est pas une page web."
+  },
+  "frase_no_exacta": {
+    "message": "Cet onglet n’est pas la page exacte d’une boutique de ce produit."
+  },
+  "frase_tasas": {
+    "message": "Impossible de télécharger les taux de change."
+  },
+  "frase_https": {
+    "message": "L’adresse doit commencer par https://"
+  },
+  "frase_max_productos": {
+    "message": "Vous pouvez suivre jusqu’à {n} produits."
+  },
+  "frase_max_tiendas": {
+    "message": "Un produit accepte jusqu’à {n} boutiques."
+  },
+  "frase_sin_producto": {
+    "message": "Produit introuvable."
+  },
+  "frase_sin_tienda": {
+    "message": "Boutique introuvable."
+  },
+  "frase_distintos": {
+    "message": "Choisissez deux produits différents."
+  },
+  "frase_respaldo_vacio": {
+    "message": "La sauvegarde ne contient aucun produit."
+  },
+  "frase_sin_eleccion": {
+    "message": "Aucun prix n’a été choisi."
+  },
+  "frase_sin_pestana": {
+    "message": "Il n’y a pas d’onglet actif."
+  },
+  "frase_elegir_https": {
+    "message": "Les prix ne peuvent être choisis que sur des pages https."
+  },
+  "frase_guardar_https": {
+    "message": "Seuls les prix de pages https peuvent être enregistrés."
+  },
+  "frase_permiso_sitio": {
+    "message": "Il manque l’autorisation de ce site."
+  },
+  "frase_capturado": {
+    "message": "Prix capturé"
+  },
+  "frase_capturado_texto": {
+    "message": "Ouvrez Price Signal pour l’enregistrer dans votre watchlist."
+  },
+  "frase_objetivo": {
+    "message": "Il a atteint votre prix cible"
+  },
+  "frase_objetivo_texto": {
+    "message": "{producto} coûte {precio}, sous votre cible de {objetivo}."
+  },
+  "frase_minimo": {
+    "message": "Nouveau prix le plus bas"
+  },
+  "frase_minimo_texto": {
+    "message": "{producto} est descendu à {precio}, le prix le plus bas enregistré."
+  },
+  "frase_caida": {
+    "message": "Baisse de {pct} %"
+  },
+  "frase_caida_texto": {
+    "message": "{producto} a baissé de {antes} à {precio}."
+  },
+  "frase_cambio": {
+    "message": "Le prix a changé"
+  },
+  "frase_cambio_texto": {
+    "message": "{producto} est passé de {antes} à {precio}."
+  },
+  "frase_stock": {
+    "message": "De retour en stock"
+  },
+  "frase_stock_texto": {
+    "message": "{producto} est de nouveau disponible : {precio}."
+  },
+  "frase_imagen": {
+    "message": "L’image du produit a changé"
+  },
+  "frase_imagen_texto": {
+    "message": "Vérifiez que {producto} est toujours le même produit."
+  },
+  "per_pagina": {
+    "message": "Price Signal : autorisation du site"
+  },
+  "per_titulo": {
+    "message": "Autorisation de lire une boutique"
+  },
+  "per_texto": {
+    "message": "Price Signal a besoin de votre autorisation pour lire le prix de :"
+  },
+  "per_nota": {
+    "message": "Seules les pages des produits que vous suivez sur ce site sont lues. Vous pouvez retirer l’autorisation à tout moment depuis chrome://extensions."
+  },
+  "per_conceder": {
+    "message": "Accorder l’autorisation"
+  },
+  "per_invalida": {
+    "message": "Adresse non valide"
+  },
+  "per_invalida_texto": {
+    "message": "Cette page ne fonctionne qu’avec l’adresse https d’une boutique."
+  },
+  "per_negado": {
+    "message": "Sans autorisation : Price Signal ne lira pas {sitio}."
+  },
+  "per_listo": {
+    "message": "C’est fait. Vous pouvez fermer cet onglet et rouvrir Price Signal."
+  },
+  "per_no_guardo": {
+    "message": "Enregistrement impossible. Réessayez depuis Price Signal."
+  },
+  "per_concedido": {
+    "message": "Autorisation accordée. Vous pouvez fermer cet onglet et rouvrir Price Signal."
+  },
+  "frase_canal_ntfy": {
+    "message": "L’adresse ntfy doit commencer par https://."
+  },
+  "frase_canal_tema": {
+    "message": "Il manque le sujet ntfy (lettres, chiffres, tiret ou tiret bas)."
+  },
+  "frase_canal_token": {
+    "message": "Le jeton Telegram n’a pas le bon format."
+  },
+  "frase_canal_chat": {
+    "message": "L’identifiant du chat Telegram n’est pas valide."
+  },
+  "frase_canal_apps": {
+    "message": "L’adresse Apps Script doit être l’URL de l’application web qui se termine par /exec."
+  },
+  "frase_canal_clave": {
+    "message": "La clé Resend n’a pas le bon format (elle commence par re_)."
+  },
+  "frase_canal_para": {
+    "message": "Il manque l’e-mail de destination pour Resend."
+  },
+  "frase_canal_remitente": {
+    "message": "L’expéditeur Resend n’est pas un e-mail valide."
+  },
+  "frase_prueba": {
+    "message": "Price Signal : test"
+  },
+  "frase_prueba_texto": {
+    "message": "Si vous recevez cette alerte, le canal est bien configuré."
+  },
+  "frase_servicio_error": {
+    "message": "Impossible de se connecter à {servicio} : {error}"
+  },
+  "frase_servicio_codigo": {
+    "message": "{servicio} a répondu {codigo}."
   }
 }

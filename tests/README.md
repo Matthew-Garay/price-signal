@@ -36,11 +36,11 @@ node --test tests/pruebas.js
 ```
 
 - `pruebas.js`: módulos de monedas, historial, almacén, exportación, heurística, estructurados (incluida la
-  entrada cruda del detector), selector, IA (sin red), alertas, cola y revisión; service worker con `chrome` simulado;
+  entrada cruda del detector), selector, alertas, cola y revisión; service worker con `chrome` simulado;
   y comprobaciones de coherencia entre páginas, mensajes, locales, imports, manifest y content script.
 
 Para la extracción sobre páginas reales (captcha, Shadow DOM, datos estructurados), `tienda-prueba.html` corre
-19 escenarios en Chromium. Sirve la raíz del proyecto por HTTP y abre la página:
+20 escenarios en Chromium. Sirve la raíz del proyecto por HTTP y abre la página:
 
 ```
 python -m http.server 8000
@@ -67,9 +67,10 @@ y sale con código 1 si algo falla.
 | `test_extension_v3_permiso.py` | Permiso de sitio desde la pestaña de la extensión: se abre la pestaña, rechazar no guarda ni deja pendientes, conceder guarda el producto (el permiso se simula en headless) | Chromium + openssl |
 | `test_extension_v3_vincular.py` | Pegar un enlace de otra tienda con «Vincular a» (se añade como tienda, no como producto nuevo), sin elegir crea producto aparte, y «Buscar en otras tiendas» abre las pestañas | Chromium + openssl |
 | `test_extension_v3_deteccion.py` | Detección al navegar: sugiere vincular una página de otra tienda del producto que ya sigues, solo con datos estructurados; insignia; ajuste apagado; vincular desde el aviso | Chromium + openssl |
-| `test_extension_v3_idioma.py` | Idioma de la interfaz: con «Igual que el navegador» los textos salen en español; al elegir inglés o francés cambian la ventana y la página de ajustes, aunque Chrome esté en español; volver a automático restaura el español. Los textos esperados salen de `_locales` | Chromium + openssl |
-| `test_extension_v3_ia.py` | IA opcional en ajustes: la clave con formato inválido se rechaza y conserva el texto; la clave válida se guarda, no aparece en la página ni en el mensaje de estado; el interruptor y el estado sobreviven a recargar; borrar la clave. No llama a la API de Anthropic | Chromium + openssl |
+| `test_extension_v3_idioma.py` | Idioma de la interfaz: con «Igual que el navegador» los textos salen en español; al elegir inglés o francés cambian la ventana y la página de ajustes, aunque Chrome esté en español; volver a automático restaura el español. También cambian los motivos de error y la página de permiso. Si los archivos cambian en el disco sin recargar la extensión, se recarga sola al abrir la ventana. Los textos esperados salen de `_locales` | Chromium + openssl |
 | `test_extension_v3_captura.py` | Captura con selector en la página: Esc pasa a confirmar el precio elegido en el propio panel, Enter guarda y la tienda queda leída con el selector (estática y con JavaScript) | Chromium + openssl |
+| `test_extension_v3_tiendas.py` | Tiendas difíciles: las que cortan o niegan (403) una petición simple y abren bien en el navegador, 403 también en el navegador, producto retirado, precio tardío, página pesada, oferta con precio tachado, enlace de anuncio repetido, y abrir y cerrar la página de un producto seguido | Chromium + openssl |
+| `test_extension_v3_borradores.py` | Lo escrito en el formulario de enlace sigue ahí al cerrar la ventana y se borra al guardar | Chromium + openssl |
 | `test_extension_v3_resumen.py` | Ventana: selector de idioma rápido (inglés y de vuelta a español); selector CSS en el formulario de enlace (inválido no guarda, válido lee 1299.00); pestaña de métricas con cifras y gráficas | Chromium + openssl |
 
 Archivos de apoyo: `comun.py` (ayudas de las pruebas del bot), `v3_comun.py` (servidor HTTPS local,

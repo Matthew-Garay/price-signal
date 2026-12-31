@@ -40,28 +40,6 @@
       <p class="nota-pequena" data-i18n="aj_idioma_nota">Automático usa el idioma de tu navegador. Al cambiarlo, la página se recarga.</p>
     </section>
 
-    <!-- ================= IA OPCIONAL ================= -->
-    <section class="seccion" aria-labelledby="titulo-ia">
-      <h2 id="titulo-ia" data-i18n="ia_titulo">Inteligencia artificial (opcional)</h2>
-      <div class="interruptores">
-        <label class="fila-interruptor">
-          <input id="ia-activa" type="checkbox">
-          <span data-i18n="ia_activa">Usarla cuando no encuentro el precio por otros medios</span>
-        </label>
-      </div>
-      <p class="nota-pequena" data-i18n="ia_nota">Solo se usa en lecturas que pides tú (agregar, revisar ahora, leer la pestaña). Envía a Anthropic hasta 12 textos cortos de la página que llevan un monto, con tu propia clave. Sin clave no se envía nada.</p>
-      <div class="fila-ajuste">
-        <label class="etiqueta-ajuste" for="ia-clave" data-i18n="ia_clave">Clave de la API de Anthropic</label>
-        <input type="password" id="ia-clave" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
-      </div>
-      <div class="acciones-ajuste">
-        <button type="button" class="boton primario" id="ia-guardar" data-i18n="ia_guardar">Guardar clave</button>
-        <button type="button" class="boton" id="ia-borrar" data-i18n="ia_borrar">Borrar clave</button>
-      </div>
-      <p class="nota-pequena" id="ia-estado" aria-live="polite"></p>
-      <p class="nota-pequena" data-i18n="ia_privacidad">La clave se guarda solo en este equipo y no entra en las copias de respaldo.</p>
-    </section>
-
     <!-- ================= REVISIÓN Y ALERTAS ================= -->
     <section class="seccion" aria-labelledby="titulo-revision">
       <h2 id="titulo-revision" data-i18n="aj_revision">Revisión y alertas</h2>
@@ -107,7 +85,7 @@
         </label>
         <label class="fila-interruptor">
           <input id="aj-escalar" type="checkbox">
-          <span data-i18n="aj_escalar">Leer páginas con JavaScript en ventana minimizada (Sticky Window)</span>
+          <span data-i18n="aj_escalar">Si la lectura directa falla, abrir la página un momento en una ventana minimizada</span>
         </label>
         <label class="fila-interruptor">
           <input id="aj-leer-vistas" type="checkbox">

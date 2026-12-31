@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Price Signal: permiso del sitio</title>
+  <title data-i18n="per_pagina">Price Signal: permiso del sitio</title>
   <link rel="stylesheet" href="popup.css">
   <style>
     html, body { width: auto; height: auto; overflow: auto; min-height: 100%; }
@@ -19,13 +19,13 @@
 </head>
 <body>
   <main class="permiso-pagina tarjeta">
-    <h1>Permiso para leer una tienda</h1>
-    <p>Price Signal necesita tu permiso para leer el precio de:</p>
+    <h1 data-i18n="per_titulo">Permiso para leer una tienda</h1>
+    <p data-i18n="per_texto">Price Signal necesita tu permiso para leer el precio de:</p>
     <p class="sitio" id="sitio"></p>
-    <p>Solo se lee la página de los productos que sigues en ese sitio. Puedes quitar el permiso cuando quieras desde <code>chrome://extensions</code>.</p>
-    <button type="button" class="boton primario" id="conceder">Conceder permiso</button>
+    <p data-i18n="per_nota">Solo se lee la página de los productos que sigues en ese sitio. Puedes quitar el permiso cuando quieras desde chrome://extensions.</p>
+    <button type="button" class="boton primario" id="conceder" data-i18n="per_conceder" disabled>Conceder permiso</button>
     <p class="estado" id="estado" role="status" aria-live="polite"></p>
   </main>
-  <script src="permiso.js"></script>
+  <script type="module" src="permiso.js"></script>
 </body>
 </html>

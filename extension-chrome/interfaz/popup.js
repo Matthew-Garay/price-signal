@@ -7,10 +7,12 @@
 
 import { valorEn, MS_MINUTO, MS_DIA } from '../datos/historial.js';
 import { csvTienda, nombreArchivo, BOM_UTF8 } from '../datos/exportar.js';
+import { clavePagina } from '../datos/direccion.js';
 import { DECIMALES_POR_MONEDA, aTexto } from '../extraccion/moneda.js';
 import { convertirMinor } from '../extraccion/moneda-cambio.js';
 import { resumenMetricas, VENTANA_DIAS } from '../datos/metricas.js';
 import { cargarMensajes, crearT } from './textos.js';
+import { recargarSiCambio } from './recarga.js';
 
 // Estado de textos: se llena al arrancar (cargarIdioma). Hasta entonces T devuelve la clave.
 const estadoTextos = { t: null, idioma: 'es' };
@@ -480,9 +482,8 @@ listaNodo.addEventListener('dragend', () => {
 
 // Páginas que parecen un producto que ya sigues y que todavía no están en la lista.
 function sugerenciasVigentes(sugerencias) {
-  return sugerencias.filter((s) =>
-    estado.productos.some((p) => p.id === s.productoId) &&
-    !estado.productos.some((p) => p.tiendas.some((t) => t.url === s.url)));
+  const seguidas = new Set(estado.productos.flatMap((p) => p.tiendas.map((t) => clavePagina(t.url))));
+  return sugerencias.filter((s) => estado.productos.some((p) => p.id === s.productoId) && !seguidas.has(clavePagina(s.url)));
 }
 
 async function renderSugerencias() {
@@ -1140,9 +1141,11 @@ async function guardarNuevo({ url, anclajes = [], campos, vincularA = null, clav
     await devolverBorrador(borrador);
     return;
   }
+  // La clave de una captura es "captura:<pestaña>": el precio se lee en esa pestaña si sigue abierta.
+  const tabId = clave ? Number(clave.split(':')[1]) : undefined;
   const mensaje = vincularA
-    ? { tipo: 'agregar-tienda', id: vincularA, url, anclajes }
-    : { tipo: 'agregar', datos: { url, anclajes, ...campos } };
+    ? { tipo: 'agregar-tienda', id: vincularA, url, anclajes, tabId }
+    : { tipo: 'agregar', datos: { url, anclajes, ...campos }, tabId };
   if (!(await permisoOPestana(origen, mensaje))) {
     aviso(T('permiso_en_pestana'));
     await devolverBorrador(borrador);
@@ -1258,6 +1261,7 @@ function aplicarTextos() {
   for (const nodo of $$('[data-i18n-ph]')) nodo.placeholder = T(nodo.dataset.i18nPh);
   for (const nodo of $$('[data-i18n-aria]')) nodo.setAttribute('aria-label', T(nodo.dataset.i18nAria));
   $('#boton-tema').title = T('tema_cambiar');
+  $('#idioma-rapido').title = T('idioma_label');
 }
 
 // ---------- Tasas y precio equivalente ----------
@@ -1451,6 +1455,7 @@ function conectarEventos() {
 // ---------- Arranque ----------
 
 async function iniciar() {
+  if (await recargarSiCambio()) return;
   const preferenciaIdioma = await cargarIdioma();
   const preferencias = await chrome.storage.local.get({ tema: 'claro' });
   estado.tema = preferencias.tema === 'oscuro' ? 'oscuro' : 'claro';

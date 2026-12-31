@@ -98,8 +98,7 @@
 <p class="intro">
   Cada escenario es una página real dentro de un marco. La cascada de extracción de la extensión
   (<code>extraccion/cascada.js</code>) la lee y el resultado se compara con lo que debe pasar.
-  Los importes van en unidad mínima (centavos o el equivalente a la moneda). Las llamadas a la IA se simulan:
-  ningún escenario sale a internet.
+  Los importes van en unidad mínima (centavos o el equivalente a la moneda). Ningún escenario sale a internet.
 </p>
 <p id="estado" data-estado="pendiente" role="status">Ejecutando…</p>
 <button id="repetir" type="button" disabled>Ejecutar otra vez</button>
@@ -116,28 +115,6 @@
 
 <script type="module">
 import { extraerPrecio, MOTIVO_BLOQUEO, MOTIVO_SIN_PRECIO } from '../extension-chrome/extraccion/cascada.js';
-
-const CLAVE_FALSA = 'sk-ant-prueba-sin-red-0000000001';
-const MODELO = 'claude-haiku-5-5';
-const URL_IA = 'https://api.anthropic.com/v1/messages';
-
-// Índice de la línea de la lista de fragmentos que contiene el texto dado (la lista va como "n: texto").
-function indiceDe(cuerpo, texto) {
-  const linea = cuerpo.messages[0].content.split('\n').find((l) => /^\d+: /.test(l) && l.includes(texto));
-  return linea ? Number(linea.split(':')[0]) : -2;
-}
-
-// fetch falso para la API de IA. Registra cada llamada y devuelve el texto que indique el escenario.
-function fetchFalsoIa(responder, registro) {
-  return async (url, init) => {
-    registro.push({ url: String(url), cabeceras: init?.headers ?? {}, cuerpo: JSON.parse(init.body) });
-    const texto = responder(JSON.parse(init.body));
-    return new Response(JSON.stringify({ content: [{ type: 'text', text: texto }] }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
-  };
-}
 
 const JSON_LD = (objeto) => `<script type="application/ld+json">${JSON.stringify(objeto)}<\/script>`;
 const PRODUCTO = (nombre, precio, disponibilidad = 'InStock', moneda = 'MXN') => ({
@@ -246,6 +223,37 @@ const ESCENARIOS = [
     verificar: (r) => r.ok && r.precio.minor === 62000 && r.nivel === 'comun',
   },
   {
+    id: 'ancla-manda-sobre-json-ld',
+    nombre: 'Oferta: el JSON-LD trae el precio tachado',
+    debe: '129900 MXN: el precio que eligió la persona, no el de lista (189900). Nombre y moneda salen del JSON-LD',
+    html: `${JSON_LD(PRODUCTO('Tenis Street', '1899.00'))}<h1>Tenis Street</h1><s>$1,899.00</s> <span id="ahora">$1,299.00</span>`,
+    opciones: { anclajes: [{ selector: '#ahora', shadow: [], moneda: null }] },
+    verificar: (r) => r.ok && r.precio.minor === 129900 && r.precio.moneda === 'MXN' && r.nivel === 'anclaje' && r.datos.nombre === 'Tenis Street',
+  },
+  {
+    id: 'ancla-agotado',
+    nombre: 'Ancla en un producto agotado',
+    debe: 'Sin stock (-1): el precio sigue a la vista, pero la tienda declara que no hay',
+    html: `${JSON_LD(PRODUCTO('Tenis Street', '1299.00', 'OutOfStock'))}<h1>Tenis Street</h1><span id="ahora">$1,299.00</span>`,
+    opciones: { anclajes: [{ selector: '#ahora', shadow: [], moneda: null }] },
+    verificar: (r) => r.ok && r.precio.minor === -1 && r.disponible === false,
+  },
+  {
+    id: 'ancla-moneda-sin-decimales',
+    nombre: 'Ancla con "$" en una moneda sin decimales',
+    debe: '12990 CLP: la moneda sale del JSON-LD, y el peso chileno no lleva centavos',
+    html: `${JSON_LD(PRODUCTO('Zapatilla', '12990', 'InStock', 'CLP'))}<h1>Zapatilla</h1><span id="ahora">$12.990</span>`,
+    opciones: { anclajes: [{ selector: '#ahora', shadow: [], moneda: null }] },
+    verificar: (r) => r.ok && r.precio.minor === 12990 && r.precio.moneda === 'CLP' && r.nivel === 'anclaje',
+  },
+  {
+    id: 'json-ld-solo-tachado',
+    nombre: 'JSON-LD con un precio que solo se ve tachado',
+    debe: '129900 desde el precio vigente: un precio tachado no confirma el JSON-LD',
+    html: `${JSON_LD(PRODUCTO('Tenis Street', '1899.00'))}<h1>Tenis Street</h1><s>$1,899.00</s> <p class="price">$1,299.00</p>`,
+    verificar: (r) => r.ok && r.precio.minor === 129900 && r.nivel === 'comun',
+  },
+  {
     id: 'bloqueo-captcha',
     nombre: 'Página de verificación',
     debe: 'Sin precio, bloqueado true y el motivo de bloqueo (aunque haya un $999 visible)',
@@ -274,33 +282,6 @@ const ESCENARIOS = [
     html: '<p class="price">$1,000.00</p><p class="price">$900.00</p>',
     opciones: { referencia: 85000 },
     verificar: (r) => r.ok && r.precio.minor === 90000,
-  },
-  {
-    id: 'ia-elige-indice',
-    nombre: 'IA elige un índice de la lista',
-    debe: '125000 (la IA responde el índice de "$1,250.00"); una sola llamada con la clave',
-    html: '<h1>Cafetera</h1><p>Oferta especial: $1,250.00 hoy</p><p>Envío: $99.00</p>',
-    opciones: { ia: { clave: CLAVE_FALSA, modelo: MODELO } },
-    ia: (cuerpo) => JSON.stringify({ indice: indiceDe(cuerpo, '1,250') }),
-    verificar: (r, { llamadas }) => r.ok && r.precio.minor === 125000
-      && llamadas.length === 1 && llamadas[0].url === URL_IA && llamadas[0].cabeceras['x-api-key'] === CLAVE_FALSA,
-  },
-  {
-    id: 'ia-indice-fuera-de-lista',
-    nombre: 'IA responde un índice que no existe',
-    debe: 'Sin precio: el índice 99 no está en la lista, así que no se acepta',
-    html: '<h1>Cafetera</h1><p>Oferta especial: $1,250.00 hoy</p><p>Envío: $99.00</p>',
-    opciones: { ia: { clave: CLAVE_FALSA, modelo: MODELO } },
-    ia: () => '{"indice": 99}',
-    verificar: (r, { llamadas }) => !r.ok && r.motivo === MOTIVO_SIN_PRECIO
-      && /no está en la lista/.test(r.detalle ?? '') && llamadas.length === 1,
-  },
-  {
-    id: 'ia-apagada-no-llama',
-    nombre: 'IA apagada: no hay llamadas',
-    debe: 'Sin precio y cero llamadas a la red',
-    html: '<h1>Cafetera</h1><p>Oferta especial: $1,250.00 hoy</p>',
-    verificar: (r, { llamadas }) => !r.ok && r.motivo === MOTIVO_SIN_PRECIO && llamadas.length === 0,
   },
 ];
 
@@ -334,11 +315,9 @@ async function ejecutar(escenario) {
   const llamadas = [];
   const fetchOriginal = globalThis.fetch;
   // Sin respuesta simulada, cualquier llamada de red es un fallo: la prueba nunca debe salir a internet.
-  globalThis.fetch = escenario.ia
-    ? fetchFalsoIa(escenario.ia, llamadas)
-    : async (url) => {
-      throw new Error(`llamada de red no esperada: ${url}`);
-    };
+  globalThis.fetch = async (url) => {
+    throw new Error(`llamada de red no esperada: ${url}`);
+  };
   try {
     const documento = await cargarPagina(escenario);
     escenario.preparar?.(documento);
@@ -357,7 +336,7 @@ function pintarFila({ escenario, ok, obtenido, llamadas }) {
   const celdas = [
     escenario.nombre,
     escenario.debe,
-    llamadas ? `${obtenido} · llamadas a la IA: ${llamadas}` : obtenido,
+    obtenido,
     ok ? 'PASA' : 'FALLA',
   ];
   celdas.forEach((texto, indice) => {

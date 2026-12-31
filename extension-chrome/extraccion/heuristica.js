@@ -13,6 +13,8 @@ const ETIQUETAS_TACHADAS = new Set(['DEL', 'S', 'STRIKE']);
 const NODO_TEXTO = 3;
 const NODO_ELEMENTO = 1;
 const FILTRO_SOLO_TEXTO = 4; // NodeFilter.SHOW_TEXT
+const FILTRO_ELEMENTOS_Y_TEXTO = 5; // NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT
+const [ACEPTAR, RECHAZAR_RAMA, SALTAR] = [1, 2, 3]; // NodeFilter.FILTER_ACCEPT, FILTER_REJECT, FILTER_SKIP
 
 // Textos de cuotas, plazos, ahorros o cupones: un número cerca de estas palabras no es el precio del producto.
 export const PATRON_CUOTA = /\b(?:msi|meses\s+sin\s+intereses|sin\s+intereses|\/\s*mes|al\s+mes|ahorr(?:as|a|o)|cup[oó]n|pagos?\s+de)\b|\b\d{1,2}\s*x\s*\$?\s*\d/i;
@@ -53,16 +55,18 @@ export function textoVigente(elemento) {
   return partes.join(' ').replace(/\s+/g, ' ').trim();
 }
 
-// Texto visible de toda la página, sin scripts, estilos ni plantillas.
+// Texto visible de toda la página, sin scripts, estilos, plantillas ni lo tachado: un precio de lista tachado no
+// confirma que ese sea el precio vigente.
 export function textoVisible(documento) {
   const cuerpo = documento.body;
   if (!cuerpo) return '';
-  const omitir = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
-  const recorredor = documento.createTreeWalker(cuerpo, FILTRO_SOLO_TEXTO);
+  const omitir = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', ...ETIQUETAS_TACHADAS]);
+  const recorredor = documento.createTreeWalker(cuerpo, FILTRO_ELEMENTOS_Y_TEXTO, (nodo) => {
+    if (nodo.nodeType === NODO_TEXTO) return ACEPTAR;
+    return omitir.has(nodo.tagName) || /line-through/i.test(nodo.getAttribute('style') || '') ? RECHAZAR_RAMA : SALTAR;
+  });
   const partes = [];
-  for (let nodo = recorredor.nextNode(); nodo; nodo = recorredor.nextNode()) {
-    if (!omitir.has(nodo.parentElement?.tagName)) partes.push(nodo.textContent);
-  }
+  for (let nodo = recorredor.nextNode(); nodo; nodo = recorredor.nextNode()) partes.push(nodo.textContent);
   return partes.join(' ').replace(/\s+/g, ' ');
 }
 
@@ -93,12 +97,7 @@ export function contextoEsCuota(elemento) {
   return pareceCuota(contextoCercano(elemento));
 }
 
-// ¿El precio aparece en el texto visible de la página con el mismo valor exacto?
-export function validarContraVisible(precio, documento) {
-  return validarContraTexto(precio, textoVisible(documento));
-}
-
-// Igual que validarContraVisible, pero con el texto visible ya extraído (sirve también fuera del DOM).
+// ¿El precio aparece en el texto visible de la página (textoVisible) con el mismo valor exacto?
 export function validarContraTexto(precio, texto) {
   if (!precio || !(precio.minor > 0)) return false;
   const decimales = precio.decimales ?? DECIMALES_POR_MONEDA[precio.moneda] ?? 2;

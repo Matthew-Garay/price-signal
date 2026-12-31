@@ -44,15 +44,16 @@
   // Precio en el formato del idioma elegido. Las cantidades se guardan en unidades menores (centavos, yenes...).
   function formatearPrecio(precio) {
     const valor = precio.minor / 10 ** precio.decimales;
+    // Con un "$" a secas no se sabe la moneda: se muestra solo la cifra.
+    const moneda = precio.moneda ? { style: 'currency', currency: precio.moneda } : {};
     try {
       return new Intl.NumberFormat(window.__psIdioma || undefined, {
-        style: 'currency',
-        currency: precio.moneda,
+        ...moneda,
         minimumFractionDigits: precio.decimales,
         maximumFractionDigits: precio.decimales,
       }).format(valor);
     } catch {
-      return `${valor.toFixed(precio.decimales)} ${precio.moneda}`;
+      return `${valor.toFixed(precio.decimales)} ${precio.moneda ?? ''}`.trim();
     }
   }
 

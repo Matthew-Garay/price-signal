@@ -6,7 +6,7 @@
 // de fuera hacia dentro.
 
 import { DECIMALES_POR_MONEDA } from './moneda.js';
-import { textoVigente, validarContraVisible, precioDeTextoLibre, contextoEsCuota } from './heuristica.js';
+import { textoVigente, textoVisible, validarContraTexto, precioDeTextoLibre, contextoEsCuota } from './heuristica.js';
 
 export const MAX_ANCLAJES = 5;
 export const MAX_LARGO_SELECTOR = 500;
@@ -74,6 +74,7 @@ export function leerAnclaje(documento, anclaje) {
 // Cada candidato dice si su valor aparece en el texto visible.
 export function leerComunes(documento, moneda = null) {
   const candidatos = [];
+  const textoPagina = textoVisible(documento);
   for (const selector of SELECTORES_PRECIO_COMUNES) {
     for (const elemento of [...documento.querySelectorAll(selector)].slice(0, MAX_ELEMENTOS_POR_SELECTOR)) {
       if (contextoEsCuota(elemento)) continue;
@@ -86,7 +87,7 @@ export function leerComunes(documento, moneda = null) {
         precio,
         nivel: 'comun',
         disponible: null,
-        validado: validarContraVisible(precio, documento),
+        validado: validarContraTexto(precio, textoPagina),
         datos: { ...SIN_DATOS },
       });
     }

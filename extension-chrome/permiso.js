@@ -1,8 +1,16 @@
 // Página de permiso: pide el permiso de un sitio desde una pestaña de la extensión.
 // Desde el popup, el diálogo de permiso puede cerrar el popup y la respuesta se pierde.
 // Aquí el clic del usuario en el botón es el gesto que Chrome exige, y la pestaña queda abierta.
-(() => {
+import { leerAjustes } from './datos/almacen.js';
+import { cargarMensajes, crearT } from './interfaz/textos.js';
+
+async function iniciar() {
   const $ = (id) => document.getElementById(id);
+
+  const { idioma, mensajes } = await cargarMensajes((await leerAjustes()).idioma);
+  const T = crearT(mensajes);
+  document.documentElement.lang = idioma;
+  for (const nodo of document.querySelectorAll('[data-i18n]')) nodo.textContent = T(nodo.dataset.i18n);
 
   const parametros = new URLSearchParams(location.search);
   const origen = parametros.get('origen') ?? '';
@@ -20,10 +28,9 @@
     nodo.dataset.tipo = tipo;
   }
 
-  $('sitio').textContent = valido ? destino.host : 'Dirección no válida';
+  $('sitio').textContent = valido ? destino.host : T('per_invalida');
   if (!valido) {
-    $('conceder').disabled = true;
-    estado('Esta página solo funciona con una dirección https de una tienda.', 'error');
+    estado(T('per_invalida_texto'), 'error');
     return;
   }
 
@@ -37,7 +44,7 @@
     }
     if (!concedido) {
       await chrome.storage.session.remove('permisoPendiente');
-      estado(`Sin permiso: Price Signal no leerá ${destino.host}.`, 'error');
+      estado(T('per_negado', { sitio: destino.host }), 'error');
       $('conceder').disabled = false;
       return;
     }
@@ -49,14 +56,17 @@
       if (permisoPendiente.mensaje) {
         const respuesta = await chrome.runtime.sendMessage(permisoPendiente.mensaje).catch((e) => ({ ok: false, motivo: String(e) }));
         if (respuesta?.ok) {
-          estado('Listo. Puedes cerrar esta pestaña y volver a abrir Price Signal.', 'ok');
+          estado(T('per_listo'), 'ok');
         } else {
-          estado(respuesta?.motivo ?? 'No se pudo guardar. Vuelve a intentarlo desde Price Signal.', 'error');
+          estado(respuesta?.motivo ?? T('per_no_guardo'), 'error');
           $('conceder').disabled = false;
         }
         return;
       }
     }
-    estado('Permiso concedido. Puedes cerrar esta pestaña y volver a abrir Price Signal.', 'ok');
+    estado(T('per_concedido'), 'ok');
   });
-})();
+  $('conceder').disabled = false;   // viene desactivado: antes de este punto, un clic se perdería
+}
+
+void iniciar();

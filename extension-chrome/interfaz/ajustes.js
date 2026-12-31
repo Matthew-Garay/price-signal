@@ -8,13 +8,13 @@
 import { CANALES, sanearCanales, validarConfiguracion } from '../background/alertas.js';
 import { BOM_UTF8, MAX_BYTES_RESPALDO, crearRespaldo, csvHistorial, fechaParaArchivo, validarRespaldo } from '../datos/exportar.js';
 import { MONEDAS_DESTINO } from '../extraccion/moneda-cambio.js';
-import { cargarMensajes, crearT } from './textos.js';
+import { cargarMensajes, crearT, crearTraductor } from './textos.js';
 
 const $ = (selector, raiz = document) => raiz.querySelector(selector);
 const $$ = (selector, raiz = document) => [...raiz.querySelectorAll(selector)];
 
 // Estado de textos: se llena al arrancar (cargarIdioma). Hasta entonces T devuelve la clave.
-const estadoTextos = { t: null, idioma: 'es' };
+const estadoTextos = { t: null, idioma: 'es', traducir: (frase) => frase };
 
 // Texto en el idioma elegido, con sustitución de {nombre}. Si falta la clave, se muestra la clave.
 function T(clave, variables = {}) {
@@ -79,6 +79,7 @@ async function cargarIdioma() {
   if (!cargados) return preferencia;
   estadoTextos.idioma = cargados.idioma;
   estadoTextos.t = crearT(cargados.mensajes);
+  estadoTextos.traducir = crearTraductor(cargados);
   return preferencia;
 }
 
@@ -184,7 +185,7 @@ async function guardarCanales() {
     if (!config.activo) continue;
     const motivo = validarConfiguracion(canal, config);
     if (motivo) {
-      aviso(T('canal_invalido', { canal: nombreCanal(canal), motivo }), 'error');
+      aviso(T('canal_invalido', { canal: nombreCanal(canal), motivo: estadoTextos.traducir(motivo) }), 'error');
       return;
     }
   }
@@ -276,42 +277,6 @@ function conectarEventos() {
   });
 }
 
-// Estado de la IA: solo se muestra si está activa y si hay clave guardada. La clave nunca vuelve a la página.
-function pintarIa(configuracion) {
-  $('#ia-activa').checked = configuracion.activa === true;
-  $('#ia-estado').textContent = configuracion.tieneClave ? T('ia_con_clave') : T('ia_sin_clave');
-}
-
-async function cambiarIa(cambios, textoOk) {
-  const respuesta = await enviar({ tipo: 'ia-guardar', cambios });
-  if (!respuesta.ok) {
-    aviso(T('ia_formato'), 'error');
-    return false;
-  }
-  pintarIa(respuesta);
-  if (textoOk) aviso(textoOk);
-  return true;
-}
-
-function conectarIa() {
-  $('#ia-activa').addEventListener('change', (evento) => {
-    void cambiarIa({ activa: evento.target.checked });
-  });
-  $('#ia-guardar').addEventListener('click', async () => {
-    const campo = $('#ia-clave');
-    const clave = campo.value.trim();
-    if (!clave) {
-      aviso(T('ia_formato'), 'error');
-      return;
-    }
-    if (await cambiarIa({ clave }, T('ia_guardado'))) campo.value = '';
-  });
-  $('#ia-borrar').addEventListener('click', async () => {
-    $('#ia-clave').value = '';
-    await cambiarIa({ clave: '' }, T('ia_borrado'));
-  });
-}
-
 async function iniciar() {
   const preferenciaIdioma = await cargarIdioma();
   const { tema } = await chrome.storage.local.get({ tema: 'claro' });
@@ -335,11 +300,6 @@ async function iniciar() {
   const canales = await enviar({ tipo: 'canales' });
   if (canales.ok) pintarCanales(canales.canales);
   else aviso(canales.motivo, 'error');
-
-  conectarIa();
-  const ia = await enviar({ tipo: 'ia' });
-  if (ia.ok) pintarIa(ia);
-  else aviso(ia.motivo, 'error');
 }
 
 void iniciar();

@@ -99,32 +99,6 @@ export async function guardarAjustes(cambios = {}, area = areaPorDefecto()) {
   return leerAjustes(area);
 }
 
-// Configuración de la IA opcional. Va en su propia clave, separada de los ajustes, para que la clave de API no entre
-// en las copias de respaldo ni en la exportación. Se guarda en este equipo, sin sincronizar.
-export const CLAVE_IA = 'iaConfig';
-const LARGO_MINIMO_CLAVE_IA = 20;
-
-export async function leerIa(area = areaPorDefecto()) {
-  const datos = await area.get({ [CLAVE_IA]: { activa: false, clave: '' } });
-  const guardado = datos[CLAVE_IA] && typeof datos[CLAVE_IA] === 'object' ? datos[CLAVE_IA] : {};
-  return {
-    activa: guardado.activa === true,
-    clave: typeof guardado.clave === 'string' ? guardado.clave : '',
-  };
-}
-
-// Cambia la IA: "activa" (booleano) y/o "clave" (texto; vacío la borra). Nunca devuelve la clave.
-export async function guardarIa(cambios = {}, area = areaPorDefecto()) {
-  const actual = await leerIa(area);
-  const clave = 'clave' in cambios ? String(cambios.clave ?? '').trim() : actual.clave;
-  if (clave && (clave.length < LARGO_MINIMO_CLAVE_IA || clave.length > 200 || /\s/.test(clave))) {
-    return { ok: false, motivo: 'La clave no tiene el formato de una clave de API.' };
-  }
-  const nuevo = { activa: 'activa' in cambios ? cambios.activa === true : actual.activa, clave };
-  await area.set({ [CLAVE_IA]: nuevo });
-  return { ok: true, configuracion: { activa: nuevo.activa, tieneClave: nuevo.clave !== '' } };
-}
-
 export async function leerTasas(area = areaPorDefecto()) {
   const datos = await area.get(CLAVES.TASAS);
   const tasas = datos[CLAVES.TASAS];

@@ -1,7 +1,8 @@
 """Idioma de la interfaz: el selector de ajustes cambia los textos de la ventana y de la página de ajustes, aunque
 Chrome esté en otro idioma. Chromium corre en español (es-ES). Con "auto" los textos salen en español; al elegir inglés
 y francés se ven en ese idioma, y al volver a "auto" regresan al español del navegador. Los textos esperados salen de
-_locales/<idioma>/messages.json, no de valores escritos aquí.
+_locales/<idioma>/messages.json, no de valores escritos aquí. También cambian los motivos de error y la página de permiso.
+Al final cambia la versión de los archivos sin recargar la extensión: debe recargarse sola al abrir la ventana.
 
 Ejecutar desde la raíz del proyecto:  python tests/test_extension_v3_idioma.py
 """
@@ -13,7 +14,7 @@ import time
 
 import v3_comun as comun
 from v3_comun import verificar, resultados
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 
 def mensajes(idioma):
@@ -114,6 +115,44 @@ def main():
                   texto_de(ajustes, clave_ajustes) == mensajes("es")[clave_ajustes],
                   texto_de(ajustes, clave_ajustes))
         ajustes.close()
+
+        # 5. Lo que escribe el service worker (se guarda en español) y la página de permiso también cambian.
+        en = mensajes("en")
+        enviar({"tipo": "agregar", "datos": {"url": "https://tienda.ejemplo/p", "nombre": "Mesa"}})   # sitio sin permiso
+        enviar({"tipo": "ajustes", "cambios": {"idioma": "en"}})
+        ventana = abrir("interfaz/popup.html", "en")
+        ventana.click("#lista [data-id]")
+        estado = ventana.wait_for_selector(".tienda-estado", timeout=5000).inner_text()
+        esperado = f"{en['est_sin_permiso']} · {en['frase_falta_permiso'].replace('{sitio}', 'tienda.ejemplo')}"
+        verificar("el motivo del error sale en el idioma elegido", estado == esperado, estado)
+        ventana.close()
+        permiso = abrir("permiso.html?origen=https%3A%2F%2Ftienda.ejemplo", "en")
+        verificar("la página de permiso sale en el idioma elegido",
+                  texto_de(permiso, "per_titulo") == en["per_titulo"] and permiso.is_enabled("#conceder"),
+                  texto_de(permiso, "per_titulo"))
+        permiso.close()
+
+        # 6. Los archivos cambian en el disco y nadie pulsa recargar: al abrir la ventana, la extensión se recarga sola.
+        # Chrome solo reactiva una extensión de carpeta con el modo de desarrollador encendido, como al cargarla a mano.
+        extensiones = ctx.new_page()
+        extensiones.goto("chrome://extensions")
+        extensiones.evaluate("() => chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })")
+        manifiesto = comun.EXT / "manifest.json"
+        datos = json.loads(manifiesto.read_text(encoding="utf-8"))
+        manifiesto.write_text(json.dumps({**datos, "version": "9.9.9"}), encoding="utf-8")
+        try:
+            ctx.new_page().goto(f"{base}/interfaz/popup.html")
+        except PlaywrightError:
+            pass   # la recarga cierra esta página mientras se abre
+        cargada = ""
+        fin = time.time() + 15
+        while cargada != "9.9.9" and time.time() < fin:
+            cargada = extensiones.evaluate("(id) => chrome.developerPrivate.getExtensionInfo(id).then((x) => x.version)", ext_id)
+            extensiones.wait_for_timeout(200)
+        verificar("con archivos nuevos en el disco, la extensión se recarga sola", cargada == "9.9.9", cargada)
+        ventana = abrir("interfaz/popup.html", "en")
+        verificar("la recarga conserva el idioma y no se repite", ventana.input_value("#idioma-rapido") == "en"
+                  and "recarga" not in ventana.evaluate("() => chrome.storage.local.get()"))
 
         ctx.close()
 

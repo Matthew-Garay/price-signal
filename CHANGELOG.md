@@ -1,5 +1,21 @@
 # Historial de cambios
 
+## 4.0.2 — 31 de diciembre de 2026
+
+- **Sin "Error" cuando el precio está en pantalla:** al guardar una captura, el precio se lee en la pestaña donde lo elegiste. Antes se volvía a pedir la página y muchas tiendas rechazan esa petición.
+- **Tiendas que rechazan la lectura directa** (conexión cortada, 403, 404 o 5xx): la página se abre un momento en una ventana minimizada. Si tampoco se puede leer, se conserva el último precio. Un captcha se marca como "Bloqueado"; no se intenta resolver.
+- **El idioma no cambiaba:** si los archivos de la extensión se actualizaban sin pulsar recargar en `chrome://extensions`, la ventana nueva hablaba con un motor anterior que no conocía los idiomas. Ahora la extensión lo detecta al abrir la ventana y se recarga sola.
+- **Todo cambia de idioma:** los motivos de error, la página de permiso y las notificaciones de Chrome salen en el idioma elegido. Antes salían siempre en español.
+- **Un "Error" viejo ya no se queda en pantalla:** al actualizar, las tiendas con error o bloqueadas se revisan enseguida. El aviso de un error inesperado dice la causa.
+- **Mercado Libre y Amazon no se revisan en segundo plano,** como ya decía el README. Antes la extensión lo intentaba y el producto podía quedar en "Error" o "Bloqueado". El precio de Mercado Libre se actualiza cuando abres la página del producto, también si llegas por un anuncio o por el buscador. Si esa lectura falla, se intenta otra vez en la siguiente visita, sin esperar 30 minutos.
+- **robots.txt:** si responde 4xx, se entiende que no hay reglas (RFC 9309). Antes se mostraba como si la tienda lo prohibiera.
+- **El precio que eliges manda:** ya no lo reemplaza el precio de lista tachado que algunas tiendas declaran en sus datos.
+- **Enlaces de anuncios:** la dirección se guarda sin los parámetros de publicidad. Capturar el mismo producto desde otro anuncio ya no crea un duplicado.
+- **Productos con la misma ruta** (`?id=1` y `?id=2`): abrir uno ya no cambia el precio del otro.
+- Se leen páginas de hasta 8 MB y precios que tardan hasta 12 segundos en aparecer. El precio objetivo funciona en tiendas que solo escriben "$".
+- Se retira la lectura con IA de Anthropic y se borra la clave que estuviera guardada.
+- La política de privacidad describe los avisos externos y los cambios de esta versión.
+
 ## 4.0.0 — en curso
 
 - Solo en este equipo: se quitan el webhook y la sincronización. Los ajustes pasan de `chrome.storage.sync` a `chrome.storage.local`. Al actualizar, los ajustes que hubiera en la sincronización de Chrome se copian una vez.

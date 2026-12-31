@@ -29,6 +29,7 @@ KEY = None
 
 ESTADO = {"precio": "4699.00", "visible": "$4,699.00"}
 ROBOTS = "User-agent: *\nDisallow: /privado\n"
+PETICIONES = []   # (ruta, "visita" | "simple"): visita es una página abierta en el navegador; simple, un fetch
 resultados = []
 
 
@@ -52,12 +53,38 @@ PICKER = b"""<!doctype html><html lang="es"><head><meta charset="utf-8"><title>P
 </body></html>"""
 
 
+def hoja(cuerpo, cabeza=""):
+    return ('<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><title>Tenis Street</title>' + cabeza
+            + "</head><body><h1>Tenis Street</h1>" + cuerpo + "</body></html>").encode("utf-8")
+
+
+VIGENTE = '<div class="ficha"><span class="precio importe">$1,299.00</span></div>'
+# Tiendas que tratan distinto a una petición simple y a una visita, o que no caben en el caso fácil.
+DIFICILES = {
+    "/cortada": hoja(VIGENTE),
+    "/negada": hoja(VIGENTE),
+    "/vetada": hoja('<p>Acceso denegado</p><p class="precio">$199.00</p>'),
+    "/retirada": hoja('<p>Este producto ya no existe</p><h2>Te puede interesar</h2><p class="precio">$199.00</p>'),
+    "/tardia": hoja('<div class="ficha"><span class="precio"></span></div><script>setTimeout(function(){'
+                    'document.querySelector(".precio").textContent="$1,299.00";},5000);</script>'),
+    "/pesada": hoja('<script>window.datos="' + "x" * 2_600_000 + '";</script><p class="precio">$1,299.00</p>'),
+    "/oferta": hoja('<s>$1,899.00</s> <span class="importe">$1,299.00</span>',
+                    '<script type="application/ld+json">{"@type":"Product","name":"Tenis Street","offers":'
+                    '{"@type":"Offer","price":"1899.00","priceCurrency":"MXN"}}</script>'),
+}
+
+
 class Servidor(BaseHTTPRequestHandler):
     puerto = 0
 
     def do_GET(self):
         ruta = self.path.split("?")[0]
         tipo, codigo = "text/html; charset=utf-8", 200
+        visita = self.headers.get("Sec-Fetch-Dest") == "document"
+        PETICIONES.append((ruta, "visita" if visita else "simple"))
+        if ruta == "/cortada" and not visita:
+            self.close_connection = True   # corta sin responder
+            return
         if ruta == "/muro":
             # Redirección a un muro de verificación, como hace Mercado Libre con clientes sin sesión.
             self.send_response(302)
@@ -104,6 +131,9 @@ class Servidor(BaseHTTPRequestHandler):
                       b"</script></body></html>")
         elif ruta == "/img.jpg":
             cuerpo, tipo = imagen_png(96, 96), "image/png"
+        elif ruta in DIFICILES:
+            cuerpo = DIFICILES[ruta]
+            codigo = {"/retirada": 404, "/vetada": 403, "/negada": 200 if visita else 403}.get(ruta, 200)
         else:
             cuerpo, codigo = b"no", 404
         self.send_response(codigo)

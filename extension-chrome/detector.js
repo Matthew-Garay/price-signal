@@ -13,17 +13,19 @@
     chrome.runtime.sendMessage({ tipo: 'pagina-vista' }).catch(() => {});
   }
 
-  const OMITIR = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  const OMITIR = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'S', 'DEL', 'STRIKE']);
   const MAX_TEXTO = 1_000_000;
 
-  // Mismo criterio que textoVisible() de extraccion/heuristica.js: texto de la página sin scripts, estilos ni plantillas.
+  // Mismo criterio que textoVisible() de extraccion/heuristica.js: sin scripts, estilos, plantillas ni lo tachado.
   const textoVisible = () => {
     if (!document.body) return '';
-    const recorredor = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const recorredor = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (nodo) => {
+      if (nodo.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+      const fuera = OMITIR.has(nodo.tagName) || /line-through/i.test(nodo.getAttribute('style') || '');
+      return fuera ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+    });
     const partes = [];
-    for (let nodo = recorredor.nextNode(); nodo; nodo = recorredor.nextNode()) {
-      if (!OMITIR.has(nodo.parentElement?.tagName)) partes.push(nodo.textContent);
-    }
+    for (let nodo = recorredor.nextNode(); nodo; nodo = recorredor.nextNode()) partes.push(nodo.textContent);
     return partes.join(' ').replace(/\s+/g, ' ').slice(0, MAX_TEXTO);
   };
 

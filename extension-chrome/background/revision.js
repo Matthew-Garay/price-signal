@@ -6,17 +6,17 @@
 //   leerProductos() / guardarProductos(lista)  -> almacenamiento
 //   leerAjustes()                              -> ajustes generales
 //   tienePermiso(url)                          -> bool (permiso del sitio)
-//   permitidoPorRobots(url)                    -> bool (robots.txt)
-//   descargar(url)                             -> { html, muro } | { bloqueado, motivo } | { error, motivo }
-//   leerHtml(html, tienda, moneda, opciones)   -> lectura de extraccion/cascada (sin DOM vivo)
-//   leerEnVentana(tienda, moneda, opciones)    -> lectura en ventana minimizada (JavaScript)
-//   leerEnPestana(tabId, tienda, moneda, opciones) -> lectura de una pestaña abierta
-//   opciones.usarIa: true solo en lecturas que pide la persona (agregar, revisar ahora). Las automáticas no usan IA.
+//   permitidoPorRobots(url)                    -> bool (robots.txt), o null si no se pudo leer
+//   descargar(url)                             -> { html, muro } | { bloqueado | negada | error, motivo }
+//   leerHtml(html, tienda, moneda)             -> lectura de extraccion/cascada (sin DOM vivo)
+//   leerEnVentana(tienda, moneda)              -> lectura en ventana minimizada (JavaScript); "ilegible" si no abre
+//   leerEnPestana(tabId, tienda, moneda)       -> lectura de una pestaña abierta
 //   emitir(producto, alertas)                  -> envía las alertas (navegador y canales)
 //   ahora() / aleatorio()                      -> reloj y azar (inyectables para pruebas)
 
 import { agregarLectura, recortarHistorial, CENTINELA_SIN_STOCK, DIAS_CONSERVADOS, MS_MINUTO } from '../datos/historial.js';
 import { INTERVALO } from '../datos/almacen.js';
+import { soloConPaginaAbierta } from '../datos/direccion.js';
 import { decimalesDe } from '../extraccion/moneda.js';
 import { evaluarAlertas, precioMasBajo, minimoHistorico } from './alertas.js';
 
@@ -47,12 +47,16 @@ export function objetivoAMinor(valor, moneda) {
   return Math.round(mayor * 10 ** decimalesDe(moneda));
 }
 
-// Si la moneda aún no se conoce, los importes se guardan en unidades mayores y se convierten cuando llega la
-// moneda. Así CLP y JPY (sin decimales) no quedan multiplicados por 100.
+// La escala de los importes se sabe con la moneda o con una lectura: muchas tiendas solo escriben "$" y nunca
+// dicen la moneda; sus precios se guardan con dos decimales.
+const escalaConocida = (producto) => Boolean(producto.moneda) || (producto.tiendas ?? []).some((t) => t.ultimo);
+
+// Mientras no se sepa la escala, los importes se guardan en unidades mayores y se convierten después. Así CLP y
+// JPY (sin decimales) no quedan multiplicados por 100.
 export function asignarMontos(producto, cambios) {
   const claves = ['objetivo', 'envio', 'impuestos'].filter((clave) => clave in cambios);
   if (claves.length === 0) return;
-  if (!producto.moneda) {
+  if (!escalaConocida(producto)) {
     producto.montosPendientes = {
       ...(producto.montosPendientes ?? {}),
       ...Object.fromEntries(claves.map((clave) => [clave, cambios[clave]])),
@@ -68,7 +72,7 @@ export function asignarMontos(producto, cambios) {
 }
 
 export function resolverMontosPendientes(producto) {
-  if (!producto.moneda || !producto.montosPendientes) return;
+  if (!escalaConocida(producto) || !producto.montosPendientes) return;
   const pendientes = producto.montosPendientes;
   delete producto.montosPendientes;
   asignarMontos(producto, pendientes);
@@ -109,7 +113,7 @@ export function evaluarLectura(serie, nuevo, pendiente = null) {
 export function aplicarLectura(producto, tienda, lectura, t) {
   if (!lectura.ok) {
     tienda.estado = lectura.bloqueado ? 'bloqueado' : 'sin precio';
-    // El detalle dice por qué falló el último recurso (por ejemplo, la IA), si lo hubo.
+    // El detalle explica la causa, si el extractor la informó.
     tienda.motivo = [lectura.motivo ?? 'No se encontró un precio.', lectura.detalle].filter(Boolean).join(': ');
     return;
   }
@@ -126,7 +130,6 @@ export function aplicarLectura(producto, tienda, lectura, t) {
     return;
   }
   if (!producto.moneda && precio.moneda) producto.moneda = precio.moneda;
-  resolverMontosPendientes(producto);
   if (!cumpleKeywords(lectura.datos?.nombre ?? '', producto)) {
     tienda.estado = 'sin coincidencia';
     tienda.motivo = 'El nombre de la página no cumple las palabras clave del producto.';
@@ -150,6 +153,7 @@ export function aplicarLectura(producto, tienda, lectura, t) {
     nivel: lectura.nivel,
     t,
   };
+  resolverMontosPendientes(producto);
   tienda.estado = 'ok';
   tienda.motivo = '';
   if (!producto.nombre && lectura.datos?.nombre) producto.nombre = lectura.datos.nombre;
@@ -157,7 +161,8 @@ export function aplicarLectura(producto, tienda, lectura, t) {
 
 // ---------- Revisión de una tienda ----------
 
-// opciones: { tiendaId?, tabId?, soloConfiables? }. Con tabId, la lectura sale de esa pestaña abierta.
+// opciones: { tiendaId?, tabId?, soloConfiables?, oDescargar? }. Con tabId, la lectura sale de esa pestaña abierta;
+// con oDescargar, si la pestaña no da el precio se sigue con la descarga normal.
 // Devuelve la URL de la imagen que trajo la lectura (o null).
 export async function revisarTienda(producto, tienda, t, ajustes, opciones, deps) {
   tienda.host = new URL(tienda.url).host;
@@ -167,17 +172,33 @@ export async function revisarTienda(producto, tienda, t, ajustes, opciones, deps
       tienda.motivo = `Falta permiso para leer ${tienda.host}.`;
       return null;
     }
-    if (!(await deps.permitidoPorRobots(tienda.url))) {
-      tienda.estado = 'bloqueado';
-      tienda.motivo = 'robots.txt no permite leer esta página.';
+    // La página ya está abierta en el navegador: leerla no pide nada a la tienda, así que robots.txt no aplica.
+    if (opciones.tabId !== undefined) {
+      const lectura = await deps.leerEnPestana(opciones.tabId, tienda, producto.moneda)
+        .catch(() => ({ ok: false, motivo: 'No se pudo leer la pestaña: se cerró o cambió de página.' }));
+      // En lectura automática, una lectura fallida o sin fuente confiable no cambia el estado de la tienda.
+      if (opciones.soloConfiables) {
+        if (!NIVELES_CONFIABLES.has(lectura.nivel)) return null;
+        tienda.ultimaLecturaVista = t;   // solo cuenta una lectura lograda: si falló, se intenta en la próxima visita
+      }
+      if (lectura.ok || !opciones.oDescargar) {
+        aplicarLectura(producto, tienda, lectura, t);
+        return lectura.ok ? lectura.datos?.imagen || null : null;
+      }
+    }
+    if (soloConPaginaAbierta(tienda.url)) {
+      // Se limpia el "Error" o "Bloqueado" que dejaron las versiones que sí lo intentaban.
+      if (tienda.estado === 'error' || tienda.estado === 'bloqueado') tienda.estado = tienda.ultimo ? 'ok' : 'pendiente';
+      tienda.motivo = 'Esta tienda no se revisa en segundo plano. El precio se actualiza cuando abres la página del producto.';
       return null;
     }
-    if (opciones.tabId !== undefined) {
-      const lectura = await deps.leerEnPestana(opciones.tabId, tienda, producto.moneda, { usarIa: opciones.usarIa === true });
-      // En lectura automática, una lectura sin fuente confiable no cambia el estado de la tienda.
-      if (opciones.soloConfiables && !NIVELES_CONFIABLES.has(lectura.nivel)) return null;
-      aplicarLectura(producto, tienda, lectura, t);
-      return lectura.ok ? lectura.datos?.imagen || null : null;
+    const permitido = await deps.permitidoPorRobots(tienda.url);
+    if (!permitido) {
+      tienda.estado = 'bloqueado';
+      tienda.motivo = permitido === null
+        ? 'No se pudo leer robots.txt de la tienda. Se intenta otra vez en la próxima revisión.'
+        : 'robots.txt no permite leer esta página.';
+      return null;
     }
     const descarga = await deps.descargar(tienda.url);
     if (descarga.bloqueado) {
@@ -185,16 +206,20 @@ export async function revisarTienda(producto, tienda, t, ajustes, opciones, deps
       tienda.motivo = descarga.motivo;
       return null;
     }
-    if (descarga.error) {
-      tienda.estado = 'error';
-      tienda.motivo = descarga.motivo;
-      return null;
-    }
-    const lecturaOpciones = { usarIa: opciones.usarIa === true };
-    let lectura = await deps.leerHtml(descarga.html, tienda, producto.moneda, lecturaOpciones);
+    // Muchas tiendas cortan o niegan (403) una petición simple y a la vez abren bien en el navegador: ese fallo no
+    // basta para darlas por caídas o bloqueadas.
+    const sinHtml = descarga.error || descarga.negada;
+    let lectura = sinHtml
+      ? { ok: false, ilegible: true }
+      : await deps.leerHtml(descarga.html, tienda, producto.moneda);
     // Solo se abre la ventana si el HTML no dio un precio validado. Algunas páginas lo pintan con JavaScript.
     if ((!lectura.ok || !lectura.validado) && !lectura.bloqueado && ajustes.escalarJs) {
-      lectura = await deps.leerEnVentana(tienda, producto.moneda, lecturaOpciones);
+      lectura = await deps.leerEnVentana(tienda, producto.moneda);
+    }
+    if (sinHtml && lectura.ilegible) {
+      tienda.estado = descarga.negada ? 'bloqueado' : 'error';
+      tienda.motivo = descarga.motivo;
+      return null;
     }
     // Si la tienda redirigió a un muro de inicio de sesión o CAPTCHA y la ventana tampoco dio precio, queda bloqueada.
     if (!lectura.ok && descarga.muro) {
@@ -202,9 +227,9 @@ export async function revisarTienda(producto, tienda, t, ajustes, opciones, deps
     }
     aplicarLectura(producto, tienda, lectura, t);
     return lectura.ok ? lectura.datos?.imagen || null : null;
-  } catch {
+  } catch (error) {
     tienda.estado = 'error';
-    tienda.motivo = 'Error inesperado al leer la página.';
+    tienda.motivo = `Error inesperado al leer la página: ${String(error?.message ?? error).slice(0, 160)}`;
     return null;
   }
 }

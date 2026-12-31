@@ -3,7 +3,7 @@
 //
 // Qué cubre:
 //   1. Módulos puros: monedas, historial, almacén (con área falsa), exportación, heurística y estructurados,
-//      selector, IA (sin red), alertas, cola y revisión (con dependencias falsas).
+//      selector, alertas, cola y revisión (con dependencias falsas).
 //   2. Service worker con un `chrome` simulado: mensajes, ajustes, productos, canales, tasas y respaldo.
 //   3. Coherencia entre piezas: locales, claves de texto, mensajes entre páginas y service worker, campos de canal,
 //      imports y exports de los módulos ES, manifest y content script.
@@ -33,10 +33,10 @@ const X = await modulo('datos/exportar.js');
 const HEU = await modulo('extraccion/heuristica.js');
 const EST = await modulo('extraccion/estructurados.js');
 const SEL = await modulo('extraccion/selector.js');
-const IA = await modulo('extraccion/ia.js');
 const ALERTAS = await modulo('background/alertas.js');
 const COLA = await modulo('background/cola.js');
 const REVISION = await modulo('background/revision.js');
+const DIR = await modulo('datos/direccion.js');
 
 // ============================================================
 // 1. Módulos puros
@@ -397,38 +397,6 @@ test('exportar usa la misma validación de anclajes (sin duplicar la lógica)', 
   assert.deepEqual(v.productos[0].tiendas[0].anclajes, [{ selector: '.p', shadow: [], etiqueta: '', moneda: 'MXN' }]);
 });
 
-// ---------- extraccion/ia.js (sin red) ----------
-
-test('ajustesIaValidos: apagada por defecto y modelo validado', () => {
-  assert.deepEqual(IA.ajustesIaValidos({}), { activa: false, modelo: 'claude-haiku-5-5' });
-  assert.deepEqual(IA.ajustesIaValidos({ activa: 'si', modelo: 'Mal Modelo!' }), { activa: false, modelo: 'claude-haiku-5-5' });
-  assert.deepEqual(IA.ajustesIaValidos({ activa: true, modelo: 'claude-sonnet-5-6' }), { activa: true, modelo: 'claude-sonnet-5-6' });
-});
-
-test('interpretarRespuesta: solo acepta índices de la lista', () => {
-  const lista = ['$99', '$50'];
-  assert.equal(IA.interpretarRespuesta('{"indice": 1}', lista).precio.minor, 5000);
-  assert.equal(IA.interpretarRespuesta('Creo que es: {"indice": 0}', lista).precio.minor, 9900);
-  assert.equal(IA.interpretarRespuesta('{"indice": null}', lista).ok, false);
-  assert.match(IA.interpretarRespuesta('{"indice": 2}', lista).motivo, /no está en la lista/);
-  assert.match(IA.interpretarRespuesta('{"indice": "0"}', lista).motivo, /no está en la lista/);
-  assert.match(IA.interpretarRespuesta('{"indice": -1}', lista).motivo, /no está en la lista/);
-  assert.match(IA.interpretarRespuesta('sin json', lista).motivo, /JSON válido/);
-  assert.match(IA.interpretarRespuesta('{roto', lista).motivo, /JSON válido/);
-});
-
-test('construirPeticion: cabeceras del navegador, modelo y cuerpo acotado', () => {
-  const { url, init } = IA.construirPeticion({ clave: 'sk-ant-x', fragmentos: ['$99'], modelo: 'claude-haiku-5-5' });
-  assert.equal(url, 'https://api.anthropic.com/v1/messages');
-  assert.equal(init.method, 'POST');
-  assert.equal(init.credentials, 'omit');
-  assert.equal(init.headers['x-api-key'], 'sk-ant-x');
-  assert.equal(init.headers['anthropic-dangerous-direct-browser-access'], 'true');
-  const cuerpo = JSON.parse(init.body);
-  assert.equal(cuerpo.max_tokens, 60);
-  assert.match(cuerpo.messages[0].content, /0: \$99/);
-});
-
 // ---------- background/alertas.js ----------
 
 const AJUSTES = { umbralCaida: 15, rearme: 0, avisoCualquierCambio: false, intervaloMin: 360, escalarJs: true };
@@ -724,6 +692,19 @@ test('revisarProducto: objetivo alcanzado llega a emitir', async () => {
   assert.deepEqual(emitidos, [['objetivo']]);
 });
 
+test('el precio objetivo funciona en tiendas que solo escriben "$", sin decir la moneda', async () => {
+  const lista = [{ id: 'p1', nombre: 'Tenis', moneda: null, objetivo: null, montosPendientes: { objetivo: 1500 }, rearme: -1, activos: {}, ultimoAviso: {}, tiendas: [tiendaNueva()] }];
+  const { deps, emitidos } = depsFalsos(lista, {
+    leerHtml: async () => ({ ok: true, precio: { minor: 129900, moneda: null, decimales: 2 }, nivel: 'anclaje', validado: true, datos: {} }),
+  });
+  const { producto } = await REVISION.revisarProducto('p1', {}, deps);
+  assert.equal(producto.objetivo, 150000);
+  assert.deepEqual(emitidos, [['objetivo']]);
+  // Al editarlo después, el objetivo nuevo también se aplica.
+  REVISION.asignarMontos(producto, { objetivo: '1200' });
+  assert.equal(producto.objetivo, 120000);
+});
+
 test('revisarProducto: sin permiso no descarga nada', async () => {
   const lista = [{ id: 'p1', nombre: 'C', moneda: 'MXN', tiendas: [tiendaNueva()] }];
   const { deps, llamadas, guardados } = depsFalsos(lista, { tienePermiso: async () => false });
@@ -775,6 +756,178 @@ test('revisarProducto: lectura de pestaña sin fuente confiable no cambia la tie
   const r = await REVISION.revisarProducto('p1', { tiendaId: 't1', tabId: 9, soloConfiables: true }, deps);
   assert.equal(r.producto.tiendas[0].estado, 'pendiente');
   assert.equal(r.producto.tiendas[0].ultimo, null);
+});
+
+// Regresión: el precio estaba en pantalla y la tienda quedaba en "error" o "bloqueado" sin ningún dato, porque la
+// extensión volvía a pedir la página por su cuenta y muchas tiendas rechazan esa petición simple.
+const lecturaDe = (minor, nivel = 'anclaje') => ({ ok: true, precio: { minor, moneda: 'MXN', decimales: 2 }, nivel, validado: true, datos: {} });
+const conTienda = (extra = {}) => [{ id: 'p1', nombre: 'C', moneda: 'MXN', tiendas: [tiendaNueva(extra)] }];
+const DESCARGA_FALLIDA = { error: true, motivo: 'No se pudo conectar con la tienda.' };
+
+test('revisarProducto: si falla la petición simple, lee la página en el navegador', async () => {
+  const { deps } = depsFalsos(conTienda(), {
+    descargar: async () => DESCARGA_FALLIDA,
+    leerEnVentana: async () => lecturaDe(129900),
+  });
+  const { producto } = await REVISION.revisarProducto('p1', {}, deps);
+  assert.equal(producto.tiendas[0].estado, 'ok');
+  assert.equal(producto.tiendas[0].ultimo.minor, 129900);
+});
+
+test('revisarProducto: si el navegador tampoco abre la página, queda en error con el motivo de la descarga', async () => {
+  const { deps } = depsFalsos(conTienda(), {
+    descargar: async () => DESCARGA_FALLIDA,
+    leerEnVentana: async () => ({ ok: false, ilegible: true, motivo: 'no abre' }),
+  });
+  const { producto } = await REVISION.revisarProducto('p1', {}, deps);
+  assert.equal(producto.tiendas[0].estado, 'error');
+  assert.equal(producto.tiendas[0].motivo, DESCARGA_FALLIDA.motivo);
+});
+
+test('revisarProducto: si el navegador abre la página y no hay precio, no dice que la tienda está caída', async () => {
+  const { deps } = depsFalsos(conTienda(), {
+    descargar: async () => DESCARGA_FALLIDA,
+    leerEnVentana: async () => ({ ok: false, motivo: 'no se encontró un precio en la página' }),
+  });
+  const { producto } = await REVISION.revisarProducto('p1', {}, deps);
+  assert.equal(producto.tiendas[0].estado, 'sin precio');
+  assert.equal(producto.tiendas[0].motivo, 'no se encontró un precio en la página');
+});
+
+const DESCARGA_NEGADA = { negada: true, motivo: 'La tienda respondió 403.' };
+
+test('revisarProducto: si la tienda niega la petición simple (403), lee la página en el navegador', async () => {
+  const { deps } = depsFalsos(conTienda(), { descargar: async () => DESCARGA_NEGADA, leerEnVentana: async () => lecturaDe(129900) });
+  const { producto } = await REVISION.revisarProducto('p1', {}, deps);
+  assert.equal(producto.tiendas[0].estado, 'ok');
+  assert.equal(producto.tiendas[0].ultimo.minor, 129900);
+});
+
+test('revisarProducto: si el navegador también recibe el 403, queda bloqueado y conserva el último precio', async () => {
+  const { deps } = depsFalsos(conTienda({ ultimo: { minor: 129900 } }), {
+    descargar: async () => DESCARGA_NEGADA,
+    leerEnVentana: async () => ({ ok: false, ilegible: true, motivo: 'La página respondió 403.' }),
+  });
+  const { producto } = await REVISION.revisarProducto('p1', {}, deps);
+  assert.equal(producto.tiendas[0].estado, 'bloqueado');
+  assert.equal(producto.tiendas[0].motivo, DESCARGA_NEGADA.motivo);
+  assert.equal(producto.tiendas[0].ultimo.minor, 129900);
+});
+
+test('revisarProducto: no abre la ventana ante un desafío o un "espera" de la tienda, ni con la opción apagada', async () => {
+  let ventanas = 0;
+  const leerEnVentana = async () => { ventanas++; return lecturaDe(1); };
+  const estadoCon = async (extra) => {
+    const { deps } = depsFalsos(conTienda(), { leerEnVentana, ...extra });
+    return (await REVISION.revisarProducto('p1', {}, deps)).producto.tiendas[0].estado;
+  };
+  const apagada = { leerAjustes: async () => ({ ...AJUSTES, escalarJs: false }) };
+  assert.equal(await estadoCon({ descargar: async () => ({ bloqueado: true, motivo: 'desafío' }) }), 'bloqueado');
+  assert.equal(await estadoCon({ descargar: async () => DESCARGA_NEGADA, ...apagada }), 'bloqueado');
+  assert.equal(await estadoCon({ descargar: async () => DESCARGA_FALLIDA, ...apagada }), 'error');
+  assert.equal(ventanas, 0);
+});
+
+test('revisarProducto: si robots.txt no se pudo leer, no dice que la tienda lo prohíbe', async () => {
+  const { deps, llamadas } = depsFalsos(conTienda(), { permitidoPorRobots: async () => null });
+  const { producto } = await REVISION.revisarProducto('p1', {}, deps);
+  assert.equal(llamadas.descargar, 0);
+  assert.equal(producto.tiendas[0].estado, 'bloqueado');
+  assert.match(producto.tiendas[0].motivo, /No se pudo leer robots\.txt/);
+});
+
+test('revisarProducto: al capturar, el precio sale de la pestaña abierta y no se pide nada a la tienda', async () => {
+  let robots = 0;
+  const { deps, llamadas } = depsFalsos(conTienda(), {
+    permitidoPorRobots: async () => { robots++; return false; },
+    leerEnPestana: async () => lecturaDe(129900),
+  });
+  const { producto } = await REVISION.revisarProducto('p1', { tiendaId: 't1', tabId: 9, oDescargar: true }, deps);
+  assert.equal(producto.tiendas[0].estado, 'ok');
+  assert.equal(producto.tiendas[0].ultimo.minor, 129900);
+  assert.equal(llamadas.descargar + robots, 0);
+});
+
+test('revisarProducto: al capturar, si la pestaña ya no se puede leer, sigue con la descarga', async () => {
+  const { deps, llamadas } = depsFalsos(conTienda(), { leerEnPestana: async () => { throw new Error('No tab with id: 9.'); } });
+  const { producto } = await REVISION.revisarProducto('p1', { tiendaId: 't1', tabId: 9, oDescargar: true }, deps);
+  assert.equal(llamadas.descargar, 1);
+  assert.equal(producto.tiendas[0].estado, 'ok');
+});
+
+test('revisarProducto: abrir y cerrar la página de un producto seguido no lo deja en error', async () => {
+  const { deps } = depsFalsos(conTienda({ estado: 'ok', ultimo: { minor: 129900 } }), {
+    leerEnPestana: async () => { throw new Error('No tab with id: 9.'); },
+  });
+  const { producto } = await REVISION.revisarProducto('p1', { tiendaId: 't1', tabId: 9, soloConfiables: true }, deps);
+  assert.equal(producto.tiendas[0].estado, 'ok');
+  assert.equal(producto.tiendas[0].motivo, '');
+});
+
+// ---------- datos/direccion.js ----------
+
+// Dirección real de un anuncio: los parámetros de publicidad cambian en cada clic; pdp_filters elige al vendedor.
+const DE_ANUNCIO = (clic, vendedor = 'MLM1') => `https://tienda.ejemplo/tenis/up/T1?pdp_filters=item_id:${vendedor}&matt_tool=48&matt_word=`
+  + `&cq_src=google_ads&gad_source=1&gad_campaignid=2&gbraid=0AAA${clic}&gclid=Cj0${clic}`;
+
+test('dirección: se guarda sin los parámetros de publicidad y sin tocar los demás', () => {
+  assert.equal(DIR.direccionLimpia(DE_ANUNCIO('a')), 'https://tienda.ejemplo/tenis/up/T1?pdp_filters=item_id:MLM1');
+  assert.equal(DIR.direccionLimpia('https://t.ejemplo/p?utm_source=x&fbclid=1#opiniones'), 'https://t.ejemplo/p');
+  assert.equal(DIR.direccionLimpia('https://t.ejemplo/?a=1&b=%20x&c#/producto/7'), 'https://t.ejemplo/?a=1&b=%20x&c#/producto/7');
+});
+
+test('dirección: la misma página se reconoce aunque se llegue por otro anuncio, y otro producto no', () => {
+  const misma = (a, b) => DIR.clavePagina(a) === DIR.clavePagina(b);
+  assert.ok(misma(DE_ANUNCIO('a'), DE_ANUNCIO('b')));
+  assert.ok(misma('https://t.ejemplo/p?a=1&b=2', 'https://t.ejemplo/p?b=2&a=1#fotos'));
+  assert.ok(!misma(DE_ANUNCIO('a', 'MLM1'), DE_ANUNCIO('a', 'MLM2')), 'otro vendedor');
+  assert.ok(!misma('https://t.ejemplo/ficha?id=1', 'https://t.ejemplo/ficha?id=2'), 'otro producto');
+  assert.ok(!misma('https://t.ejemplo/playera?variant=1', 'https://t.ejemplo/playera'), 'otra variante');
+  assert.ok(!misma('https://t.ejemplo/#/producto/1', 'https://t.ejemplo/#/producto/2'), 'otra ruta de la aplicación');
+  assert.equal(DIR.clavePagina('no es una dirección'), null);
+});
+
+test('dirección: una ficha de Mercado Libre es la misma se llegue por un anuncio o por el buscador', () => {
+  const ficha = 'https://www.mercadolibre.com.mx/tenis/up/MLMU1';
+  assert.equal(DIR.clavePagina(`${ficha}?pdp_filters=item_id:MLM1&from=gshop&gclid=x`), DIR.clavePagina(`${ficha}#polycard_client=search`));
+  assert.notEqual(DIR.clavePagina(ficha), DIR.clavePagina('https://www.mercadolibre.com.mx/tenis/up/MLMU2'));
+});
+
+test('dirección: Mercado Libre y Amazon solo se leen con su página abierta', () => {
+  for (const host of ['www.mercadolibre.com.mx', 'articulo.mercadolibre.com.mx', 'produto.mercadolivre.com.br', 'www.amazon.com.mx', 'www.amazon.es', 'amazon.co.uk', 'a.co', 'amzn.to', 'meli.la']) {
+    assert.equal(DIR.soloConPaginaAbierta(`https://${host}/p`), true, host);
+  }
+  for (const host of ['www.liverpool.com.mx', 'tiendaamazon.com', 'amazon.ejemplo.com', 'mega.co', 'tienda.ejemplo']) {
+    assert.equal(DIR.soloConPaginaAbierta(`https://${host}/p`), false, host);
+  }
+});
+
+test('revisarProducto: Mercado Libre y Amazon no se revisan en segundo plano y conservan el último precio', async () => {
+  for (const url of ['https://www.mercadolibre.com.mx/tenis/up/T1', 'https://www.amazon.com.mx/dp/B0']) {
+    let red = 0;
+    const contar = async () => { red++; return DESCARGA_NEGADA; };
+    const revisar = async (extra) => {
+      const { deps } = depsFalsos(conTienda({ url, ...extra }), { permitidoPorRobots: contar, descargar: contar, leerEnVentana: contar });
+      return (await REVISION.revisarProducto('p1', {}, deps)).producto.tiendas[0];
+    };
+    const leida = await revisar({ estado: 'ok', ultimo: { minor: 129900 } });
+    assert.equal(leida.estado, 'ok');
+    assert.equal(leida.ultimo.minor, 129900);
+    assert.match(leida.motivo, /cuando abres la página/);
+    // Un "Error" o "Bloqueado" que dejó una versión anterior se limpia.
+    assert.equal((await revisar({ estado: 'error', ultimo: { minor: 129900 } })).estado, 'ok');
+    assert.equal((await revisar({ estado: 'bloqueado' })).estado, 'pendiente');
+    assert.equal(red, 0, 'no se pide nada a la tienda');
+  }
+});
+
+test('revisarProducto: Mercado Libre se lee cuando su página está abierta', async () => {
+  const url = 'https://www.mercadolibre.com.mx/tenis/up/T1';
+  const { deps } = depsFalsos(conTienda({ url, estado: 'pendiente' }), { leerEnPestana: async () => lecturaDe(129900) });
+  const { producto } = await REVISION.revisarProducto('p1', { tiendaId: 't1', tabId: 9, soloConfiables: true }, deps);
+  assert.equal(producto.tiendas[0].estado, 'ok');
+  assert.equal(producto.tiendas[0].motivo, '');
+  assert.equal(producto.tiendas[0].ultimo.minor, 129900);
 });
 
 test('revisarVencidos: solo los vencidos, como mucho 5 por ejecución', async () => {
@@ -930,6 +1083,7 @@ globalThis.chrome = {
 
 const fetchOriginal = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
+  if (String(url).startsWith('chrome-extension://prueba/')) return new Response(leer(String(url).replace('chrome-extension://prueba/', '')));
   llamadasFetch.push({ url: String(url), init });
   if (String(url).includes('open.er-api.com')) {
     return new Response(JSON.stringify({ result: 'success', rates: { USD: 1, MXN: 17.5 } }), { status: 200 });
@@ -1056,6 +1210,215 @@ test('metricas, csv y orden funcionan sobre un producto', async () => {
   assert.equal((await enviar({ tipo: 'ordenar', ids: lista.map((x) => x.id).reverse() })).ok, true);
 });
 
+// ---------- Captura: el precio sale de la pestaña donde se eligió ----------
+
+// Simula una pestaña abierta en `url` y un lector que entiende su HTML; la tienda rechaza cualquier petición simple.
+async function conPestana({ id, url, lectura }, tarea) {
+  const antes = { get: chrome.tabs.get, inyectar: chrome.scripting.executeScript, mensaje: chrome.runtime.sendMessage, fetch: globalThis.fetch, permiso: permisos.concedido };
+  const leidas = [];
+  const peticiones = [];
+  chrome.tabs.get = async (tabId) => {
+    if (tabId !== id) throw new Error(`No tab with id: ${tabId}.`);
+    return { id, url, status: 'complete' };
+  };
+  chrome.scripting.executeScript = async ({ target }) => { leidas.push(target.tabId); return [{ result: { html: '<html>pestaña</html>', codigo: 200 } }]; };
+  chrome.runtime.sendMessage = async (m) => (m.tipo === 'offscreen-parsear' && m.html.includes('pestaña') ? lectura : { ok: false, motivo: 'sin precio' });
+  globalThis.fetch = async (destino) => {
+    if (String(destino).endsWith('/robots.txt')) return new Response('', { status: 404 });
+    peticiones.push(String(destino));
+    return new Response('no', { status: 403 });
+  };
+  permisos.concedido = true;
+  try {
+    return await tarea({ leidas, peticiones });
+  } finally {
+    Object.assign(chrome.tabs, { get: antes.get });
+    Object.assign(chrome.scripting, { executeScript: antes.inyectar });
+    Object.assign(chrome.runtime, { sendMessage: antes.mensaje });
+    globalThis.fetch = antes.fetch;
+    permisos.concedido = antes.permiso;
+  }
+}
+
+const tiendaPorUrl = async (url) => (await enviar({ tipo: 'listar' })).productos.flatMap((p) => p.tiendas).find((t) => t.url === url);
+const ancla = (selector) => ({ selector, shadow: [], etiqueta: 'Precio', moneda: null });
+
+test('capturar-guardar lee el precio de la pestaña y no pide la página a la tienda', async () => {
+  const url = 'https://dificil.ejemplo/p1';
+  await conPestana({ id: 71, url, lectura: lecturaDe(129900) }, async ({ leidas, peticiones }) => {
+    const r = await enviar({ tipo: 'capturar-guardar', url, nombre: 'Tenis', anclajes: [ancla('.precio')] }, { tab: { id: 71, url } });
+    assert.equal(r.estado, 'ok');
+    assert.equal(r.precio.minor, 129900);
+    assert.deepEqual(leidas, [71]);
+    assert.deepEqual(peticiones, []);
+  });
+});
+
+test('capturar-guardar sin permiso recuerda la pestaña para leerla al concederlo', async () => {
+  const url = 'https://dificil.ejemplo/p2';
+  const r = await enviar({ tipo: 'capturar-guardar', url, nombre: 'Tenis', anclajes: [ancla('.precio')] }, { tab: { id: 72, url } });
+  assert.equal(r.permiso, true);
+  const { permisoPendiente } = await sesion.get('permisoPendiente');
+  assert.equal(permisoPendiente.mensaje.tabId, 72);
+  await conPestana({ id: 72, url, lectura: lecturaDe(99900) }, async () => {
+    assert.equal((await enviar(permisoPendiente.mensaje)).ok, true);
+    assert.equal((await tiendaPorUrl(url)).ultimo.minor, 99900);
+  });
+  await sesion.remove('permisoPendiente');
+});
+
+test('agregar no lee la pestaña de la captura si ya muestra otra página', async () => {
+  const url = 'https://dificil.ejemplo/p3';
+  await conPestana({ id: 73, url: 'https://dificil.ejemplo/otro', lectura: lecturaDe(500) }, async ({ leidas, peticiones }) => {
+    await enviar({ tipo: 'agregar', datos: { url, nombre: 'Tenis', anclajes: [] }, tabId: 73 });
+    assert.deepEqual(leidas, [2], 'lee la ventana que abre la extensión (2), no la pestaña de la captura (73)');
+    assert.deepEqual(peticiones, [url]);
+  });
+});
+
+test('volver a elegir el precio en una página que ya se sigue cambia el selector', async () => {
+  const url = 'https://dificil.ejemplo/p1';
+  await conPestana({ id: 71, url, lectura: lecturaDe(119900) }, async () => {
+    const r = await enviar({ tipo: 'capturar-guardar', url, nombre: 'Tenis', anclajes: [ancla('.precio-nuevo')] }, { tab: { id: 71, url } });
+    assert.equal(r.duplicado, true);
+    assert.deepEqual((await tiendaPorUrl(url)).anclajes.map((a) => a.selector), ['.precio-nuevo']);
+  });
+});
+
+test('capturar el mismo producto desde otro anuncio no crea un segundo producto', async () => {
+  const seguidos = async () => (await enviar({ tipo: 'listar' })).productos.filter((p) => p.tiendas.some((t) => t.host === 'tienda.ejemplo' && t.url.includes('/up/T1')));
+  for (const [clic, minor] of [['a', 129900], ['b', 119900]]) {
+    const url = DE_ANUNCIO(clic);
+    await conPestana({ id: 75, url, lectura: lecturaDe(minor) }, async ({ leidas }) => {
+      const r = await enviar({ tipo: 'capturar-guardar', url, nombre: 'Tenis', anclajes: [ancla('.precio')] }, { tab: { id: 75, url } });
+      assert.equal(r.duplicado, clic === 'b');
+      assert.equal(r.precio.minor, minor, 'el precio sale de la pestaña también la segunda vez');
+      assert.deepEqual(leidas, [75]);
+    });
+  }
+  assert.equal((await seguidos()).length, 1);
+});
+
+test('al abrir una página se lee solo si es la del producto seguido, no otra con la misma ruta', async () => {
+  const seguida = 'https://ficha.ejemplo/ver?id=1';
+  await enviar({ tipo: 'agregar', datos: { url: seguida, nombre: 'Silla', anclajes: [ancla('.precio')] } });
+  const abrir = (url, minor) => conPestana({ id: 76, url, lectura: lecturaDe(minor) }, () => enviar({ tipo: 'pagina-vista' }, { tab: { id: 76, url } }));
+  assert.equal((await abrir('https://ficha.ejemplo/ver?id=2', 5000)).leida, false);
+  assert.equal((await tiendaPorUrl(seguida)).ultimo, null, 'el precio de otro producto no se guarda');
+  assert.equal((await abrir(`${seguida}&gclid=abc`, 129900)).leida, true);
+  assert.equal((await tiendaPorUrl(seguida)).ultimo.minor, 129900);
+});
+
+test('si la página se cierra antes de leerla, se vuelve a leer la próxima vez que se abra', async () => {
+  const url = 'https://ficha.ejemplo/ver?id=3';
+  await enviar({ tipo: 'agregar', datos: { url, nombre: 'Mesa', anclajes: [ancla('.precio')] } });
+  const abrir = (lectura) => conPestana({ id: 77, url, lectura }, () => enviar({ tipo: 'pagina-vista' }, { tab: { id: 77, url } }));
+  await abrir({ ok: false, motivo: 'sin precio' });
+  assert.equal((await tiendaPorUrl(url)).ultimo, null);
+  assert.equal((await abrir(lecturaDe(88000))).leida, true);
+  assert.equal((await tiendaPorUrl(url)).ultimo.minor, 88000);
+  assert.equal((await abrir(lecturaDe(70000))).leida, false, 'ya leída: no se repite hasta pasados 30 minutos');
+});
+
+test('al actualizar la extensión se revisan enseguida las tiendas que quedaron en error', async () => {
+  const lista = structuredClone(local.datos.productos);
+  const url = 'https://www.mercadolibre.com.mx/tenis/up/MLMU1';
+  const sana = tiendaNueva({ id: 'sana', url: 'https://sana.ejemplo/p', estado: 'ok', ultimo: { minor: 5 }, motivo: '' });
+  const comun = { nombre: 'x', moneda: 'MXN', rearme: -1, activos: {}, ultimoAviso: {}, proximaRevision: 9e15 };
+  await local.set({ productos: [
+    { ...comun, id: 'e1', tiendas: [tiendaNueva({ url, estado: 'error', motivo: 'Error inesperado al leer la página.', ultimo: { minor: 78500 }, ultimaLecturaVista: Date.now() })] },
+    { ...comun, id: 'e2', tiendas: [sana] },
+  ] });
+  permisos.concedido = true;
+  try {
+    await oyentes.instalado();
+    const [conError, sinError] = (await enviar({ tipo: 'listar' })).productos;
+    assert.equal(conError.tiendas[0].estado, 'ok');
+    assert.equal(conError.tiendas[0].ultimo.minor, 78500);
+    assert.equal(sinError.proximaRevision, 9e15, 'las demás siguen con su horario');
+    // El intento fallido de la versión anterior no impide leer la página al abrirla ahora.
+    const r = await conPestana({ id: 78, url, lectura: lecturaDe(69900) }, () => enviar({ tipo: 'pagina-vista' }, { tab: { id: 78, url: `${url}#polycard_client=search` } }));
+    assert.equal(r.leida, true);
+    assert.equal((await tiendaPorUrl(url)).ultimo.minor, 69900);
+  } finally {
+    permisos.concedido = false;
+    await local.set({ productos: lista });
+  }
+});
+
+test('la ventana se vuelve a abrir una vez si la extensión se recargó por archivos nuevos', async () => {
+  let abiertas = 0;
+  chrome.action.openPopup = async () => { abiertas += 1; };
+  chrome.runtime.getManifest = () => ({ version: '9.9.9' });
+  await oyentes.instalado();
+  assert.equal(abiertas, 0, 'al instalar o pulsar recargar no se abre nada');
+  await local.set({ recarga: '9.9.9' });
+  await oyentes.instalado();
+  await oyentes.instalado();
+  assert.equal(abiertas, 1);
+});
+
+test('con otro idioma elegido, los motivos y los avisos de Chrome salen en ese idioma y se guardan en español', async () => {
+  const lista = structuredClone(local.datos.productos);
+  const motivo = 'La tienda respondió 403 y no dejó leer el precio.';
+  await local.set({ productos: [{ id: 'i1', nombre: 'x', moneda: 'MXN', tiendas: [tiendaNueva({ url: 'https://i.ejemplo/p', estado: 'bloqueado', motivo })] }] });
+  await enviar({ tipo: 'ajustes', cambios: { idioma: 'en' } });
+  try {
+    assert.equal((await enviar({ tipo: 'agregar', datos: { url: 'http://i.ejemplo/p' } })).motivo, 'The address must start with https://');
+    const traducido = 'The store answered 403 and did not allow reading the price.';
+    assert.equal((await enviar({ tipo: 'listar' })).productos[0].tiendas[0].motivo, traducido);
+    assert.equal((await enviar({ tipo: 'metricas', id: 'i1' })).tiendas[0].motivo, traducido);
+    assert.equal(local.datos.productos[0].tiendas[0].motivo, motivo);
+    await enviar({ tipo: 'capturas', url: 'https://i.ejemplo/p', anclajes: [ancla('.precio')] }, { tab: { id: 5, url: 'https://i.ejemplo/p' } });
+    assert.equal(notificaciones.at(-1).opciones.title, 'Price captured');
+  } finally {
+    await enviar({ tipo: 'ajustes', cambios: { idioma: 'auto' } });
+    await local.set({ productos: lista });
+  }
+});
+
+test('vincular una tienda que ya se sigue vuelve a leerla con el precio elegido', async () => {
+  const url = 'https://dificil.ejemplo/p1';
+  const { id } = (await enviar({ tipo: 'listar' })).productos.find((p) => p.tiendas.some((t) => t.url === url));
+  await conPestana({ id: 71, url, lectura: lecturaDe(109900) }, async () => {
+    const r = await enviar({ tipo: 'agregar-tienda', id, url, anclajes: [ancla('.precio')], tabId: 71 });
+    assert.equal(r.duplicado, true);
+    assert.equal((await tiendaPorUrl(url)).ultimo.minor, 109900);
+  });
+});
+
+// RFC 9309: si robots.txt responde 4xx no hay reglas que aplicar; si no se puede leer (5xx o red), no se entra.
+for (const [codigo, estado, motivo] of [[403, 'ok', ''], [500, 'bloqueado', 'No se pudo leer robots.txt'], [429, 'bloqueado', 'No se pudo leer robots.txt']]) {
+  test(`robots.txt que responde ${codigo}: la tienda queda en "${estado}"`, async () => {
+    const url = `https://robots${codigo}.ejemplo/p`;
+    const antes = { fetch: globalThis.fetch, mensaje: chrome.runtime.sendMessage };
+    globalThis.fetch = async (destino) => (String(destino).endsWith('/robots.txt')
+      ? new Response('no', { status: codigo })
+      : new Response('<html></html>', { status: 200 }));
+    chrome.runtime.sendMessage = async () => lecturaDe(129900);
+    permisos.concedido = true;
+    try {
+      await enviar({ tipo: 'agregar', datos: { url, nombre: 'Tenis', anclajes: [] } });
+    } finally {
+      permisos.concedido = false;
+      globalThis.fetch = antes.fetch;
+      chrome.runtime.sendMessage = antes.mensaje;
+    }
+    const tienda = await tiendaPorUrl(url);
+    assert.equal(tienda.estado, estado);
+    assert.ok(tienda.motivo.startsWith(motivo), tienda.motivo);
+  });
+}
+
+test('capturar-guardar muestra el precio leído aunque la página no diga la moneda', async () => {
+  const url = 'https://dificil.ejemplo/p4';
+  const lectura = { ...lecturaDe(77700), precio: { minor: 77700, moneda: null, decimales: 2 } };
+  await conPestana({ id: 74, url, lectura }, async () => {
+    const r = await enviar({ tipo: 'capturar-guardar', url, nombre: 'Tenis', anclajes: [ancla('.precio')] }, { tab: { id: 74, url } });
+    assert.equal(r.precio?.minor, 77700);
+  });
+});
+
 test('pagina-vista sin pestaña no lee nada', async () => {
   const r = await enviar({ tipo: 'pagina-vista' }, {});
   assert.equal(r.leida, false);
@@ -1177,8 +1540,8 @@ function archivosEn(carpeta, extension) {
     .map((nombre) => `${carpeta}${nombre}`);
 }
 
-const PAGINAS_INTERFAZ = ['interfaz/popup.html', 'interfaz/ajustes.html'];
-const SCRIPTS_INTERFAZ = ['interfaz/popup.js', 'interfaz/ajustes.js'];
+const PAGINAS_INTERFAZ = ['interfaz/popup.html', 'interfaz/ajustes.html', 'permiso.html'];
+const SCRIPTS_INTERFAZ = ['interfaz/popup.js', 'interfaz/ajustes.js', 'permiso.js'];
 const CONTENT_SCRIPT = 'interfaz/punto-y-clic.js';
 const MODULOS_ES = [
   ...archivosEn('datos/', '.js'),
@@ -1354,7 +1717,7 @@ test('las claves de almacenamiento que leen las páginas las escribe el service 
   for (const clave of ['sugerencias', 'captura:']) {
     assert.ok(lectores.includes(clave), `la interfaz no lee "${clave}"`);
   }
-  for (const archivo of SCRIPTS_INTERFAZ) {
+  for (const archivo of SCRIPTS_INTERFAZ.filter((nombre) => nombre !== 'permiso.js')) { // la página de permiso no tiene tema
     assert.match(leer(archivo), /storage\.local\.get\(\{\s*tema:/, `${archivo} lee el tema`);
   }
 });
@@ -1424,112 +1787,70 @@ test('idioma: textos del idioma elegido, con respaldo en español por clave y su
   }
 });
 
-// ---------- IA opcional: configuración, petición y respeto de la clave ----------
-
-const CLAVE_PRUEBA = 'sk-ant-api03-clave-de-prueba-123';
-
-test('IA: apagada y sin clave por defecto; guarda la clave y la borra con cadena vacía', async () => {
-  const area = areaFalsa();
-  assert.deepEqual(await A.leerIa(area), { activa: false, clave: '' });
-  const guardada = await A.guardarIa({ clave: CLAVE_PRUEBA, activa: true }, area);
-  assert.deepEqual(guardada, { ok: true, configuracion: { activa: true, tieneClave: true } });
-  assert.deepEqual(await A.leerIa(area), { activa: true, clave: CLAVE_PRUEBA });
-  await A.guardarIa({ clave: '' }, area);
-  assert.deepEqual(await A.leerIa(area), { activa: true, clave: '' });
-});
-
-test('IA: rechaza claves con formato inválido y no toca la clave guardada', async () => {
-  const area = areaFalsa();
-  await A.guardarIa({ clave: CLAVE_PRUEBA }, area);
-  for (const mala of ['corta', 'con espacios en medio de la clave larga', 'x'.repeat(201)]) {
-    const r = await A.guardarIa({ clave: mala }, area);
-    assert.equal(r.ok, false);
-    assert.equal((await A.leerIa(area)).clave, CLAVE_PRUEBA);
+test('idioma: las frases del service worker se traducen con sus datos y sin alterar el nombre del producto', async () => {
+  const restaurar = entornoIdioma('es-ES');
+  try {
+    const traducir = TEXTOS.crearTraductor(await TEXTOS.cargarMensajes('en'));
+    assert.equal(traducir('La página respondió 404.'), 'The page answered 404.');
+    assert.equal(traducir('Taza $& {precio} bajó de $1,299.00 a $999.00.'), 'Taza $& {precio} dropped from $1,299.00 to $999.00.');
+    assert.equal(traducir('Una frase que nadie escribió.'), 'Una frase que nadie escribió.');
+    const igual = TEXTOS.crearTraductor(await TEXTOS.cargarMensajes('es'));
+    assert.equal(igual('La página respondió 404.'), 'La página respondió 404.');
+  } finally {
+    restaurar();
   }
 });
 
-test('IA: la clave vive en su propia entrada, fuera de los ajustes y del respaldo', async () => {
-  const area = areaFalsa();
-  await A.guardarIa({ clave: CLAVE_PRUEBA, activa: true }, area);
-  assert.equal(A.CLAVE_IA, 'iaConfig');
-  assert.equal(JSON.stringify(area.datos.ajustes ?? {}).includes(CLAVE_PRUEBA), false);
-  const respaldo = JSON.stringify(X.crearRespaldo([{ id: 'p1', nombre: 'Producto', moneda: 'MXN', tiendas: [] }]));
-  assert.equal(respaldo.includes(CLAVE_PRUEBA), false);
-  assert.equal(respaldo.includes(A.CLAVE_IA), false);
+// Frases del código que no llegan a la pantalla, o que ya se traducen con su propia clave (el menú contextual). Las
+// que empiezan en minúscula son códigos de estado, salvo las del lector (cascada.js).
+const FRASES_INTERNAS = new Set([
+  'Leer el precio del HTML descargado de la tienda sin abrir una pestaña.', 'Mensaje desconocido.', 'Canal desconocido.',
+  'No hay forma de mostrar la notificación.', 'Seguir precio / elemento', 'Apps Script', 'Bearer 7',
+]);
+
+test('idioma: toda frase que el service worker puede mostrar está traducida', async () => {
+  const restaurar = entornoIdioma('es-ES');
+  try {
+    const traducir = TEXTOS.crearTraductor(await TEXTOS.cargarMensajes('en'));
+    const faltan = new Set();
+    for (const archivo of [...archivosEn('background/', '.js'), 'extraccion/cascada.js', 'offscreen.js']) {
+      const codigo = leer(archivo).replace(/(^|\s)\/\/.*$/gm, '');
+      for (const m of codigo.matchAll(/(['`])((?:(?!\1)[^\\\n])+)\1/g)) {
+        const frase = m[2].replace(/\$\{[^}]*\}/g, '7');
+        const visible = archivo.startsWith('extraccion/') ? /[a-záéíóúñ]{2} [a-záéíóúñ]/i : /^[A-ZÁÉÍÓÚ7].*[a-záéíóúñ]{2,} [\w/]/;
+        if (!visible.test(frase) || FRASES_INTERNAS.has(frase)) continue;
+        if (traducir(frase) === frase) faltan.add(`${archivo}: ${frase}`);
+      }
+    }
+    assert.deepEqual([...faltan], []);
+  } finally {
+    restaurar();
+  }
 });
 
-// Documento mínimo con un texto de precio, suficiente para recolectarFragmentos.
-function documentoConPrecio(texto) {
-  const hijo = { nodeType: 3, textContent: texto, parentElement: null };
-  const elemento = { nodeType: 1, tagName: 'SPAN', childNodes: [hijo], parentElement: null, getAttribute: () => null, ownerDocument: null };
-  hijo.parentElement = elemento;
-  return { querySelectorAll: (selector) => (selector === 'body *' ? [elemento] : []) };
-}
+// ---------- interfaz/recarga.js ----------
 
-test('consultarIa: envía la clave en la cabecera y usa solo el índice de la respuesta', async () => {
-  const llamadas = [];
-  const fetchImpl = async (url, init) => {
-    llamadas.push({ url, init });
-    return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: '{"indice": 0}' }] }) };
+const RECARGA = await modulo('interfaz/recarga.js');
+
+test('recarga: si los archivos del disco son de otra versión, la extensión se recarga una sola vez', async () => {
+  const anteriores = { chrome: globalThis.chrome, fetch: globalThis.fetch };
+  let recargas = 0;
+  let cargada = '4.0.0';
+  globalThis.chrome = {
+    storage: { local: areaChrome() },
+    runtime: { getURL: (relativa) => relativa, getManifest: () => ({ version: cargada }), reload: () => { recargas += 1; } },
   };
-  const r = await IA.consultarIa({ clave: CLAVE_PRUEBA, documento: documentoConPrecio('$99'), fetchImpl });
-  assert.equal(r.ok, true);
-  assert.equal(r.precio.minor, 9900);
-  assert.equal(llamadas.length, 1);
-  assert.equal(llamadas[0].init.headers['x-api-key'], CLAVE_PRUEBA);
-});
-
-test('consultarIa: sin clave válida o sin textos con precio no llama a la red', async () => {
-  let llamado = false;
-  const fetchImpl = async () => {
-    llamado = true;
-    return { ok: true, status: 200, json: async () => ({}) };
-  };
-  const sinClave = await IA.consultarIa({ clave: 'corta', documento: documentoConPrecio('$99'), fetchImpl });
-  assert.equal(sinClave.ok, false);
-  assert.match(sinClave.motivo, /clave/);
-  const sinPrecio = await IA.consultarIa({ clave: CLAVE_PRUEBA, documento: documentoConPrecio('Hola'), fetchImpl });
-  assert.equal(sinPrecio.ok, false);
-  assert.match(sinPrecio.motivo, /no hay textos/);
-  assert.equal(llamado, false);
-});
-
-test('consultarIa: errores de la API y de la red se devuelven como motivo, sin lanzar', async () => {
-  const documento = documentoConPrecio('$99');
-  const http = await IA.consultarIa({ clave: CLAVE_PRUEBA, documento, fetchImpl: async () => ({ ok: false, status: 401 }) });
-  assert.equal(http.ok, false);
-  assert.match(http.motivo, /401/);
-  const red = await IA.consultarIa({ clave: CLAVE_PRUEBA, documento, fetchImpl: async () => { throw new TypeError('sin red'); } });
-  assert.equal(red.ok, false);
-  assert.match(red.motivo, /no se pudo conectar/);
-});
-
-test('revisarProducto: la IA se pide solo cuando la lectura la solicita', async () => {
-  const lista = [{ id: 'p1', nombre: 'C', moneda: 'MXN', tiendas: [tiendaNueva({ estado: 'pendiente' })] }];
-  const opcionesRecibidas = [];
-  const extra = {
-    leerHtml: async (_html, _tienda, _moneda, opciones) => {
-      opcionesRecibidas.push(opciones);
-      return { ok: false, motivo: 'sin precio' };
-    },
-  };
-  await REVISION.revisarProducto('p1', { tiendaId: 't1', usarIa: true }, depsFalsos(lista, extra).deps);
-  await REVISION.revisarProducto('p1', { tiendaId: 't1' }, depsFalsos(lista, extra).deps);
-  assert.equal(opcionesRecibidas[0].usarIa, true);
-  assert.equal(opcionesRecibidas[1].usarIa, false);
-});
-
-test('ia: el mensaje de estado nunca devuelve la clave y el de guardar responde sin ella', async () => {
-  const guardar = await enviar({ tipo: 'ia-guardar', cambios: { clave: CLAVE_PRUEBA, activa: true } });
-  assert.deepEqual(guardar, { ok: true, activa: true, tieneClave: true });
-  const estado = await enviar({ tipo: 'ia' });
-  assert.equal(estado.ok, true);
-  assert.equal(estado.activa, true);
-  assert.equal(estado.tieneClave, true);
-  assert.equal(JSON.stringify(estado).includes(CLAVE_PRUEBA), false);
-  const mala = await enviar({ tipo: 'ia-guardar', cambios: { clave: 'corta' } });
-  assert.equal(mala.ok, false);
-  await enviar({ tipo: 'ia-guardar', cambios: { clave: '', activa: false } });
+  globalThis.fetch = async () => ({ json: async () => ({ version: '4.0.2' }) });
+  try {
+    assert.equal(await RECARGA.recargarSiCambio(), true);
+    assert.equal(await RECARGA.recargarSiCambio(), false, 'si Chrome no tomó la versión nueva, no insiste');
+    cargada = '4.0.2';
+    assert.equal(await RECARGA.recargarSiCambio(), false);
+    assert.equal(recargas, 1);
+  } finally {
+    globalThis.chrome = anteriores.chrome;
+    globalThis.fetch = anteriores.fetch;
+  }
 });
 
 // ---------- datos/metricas.js (pestaña de métricas) ----------
